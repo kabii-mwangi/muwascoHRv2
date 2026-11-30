@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Notification;
 
 use App\Helpers\Database;
+use App\Services\DelegationService;
 use App\Services\LeaveWorkflowService;
 
 /**
@@ -278,6 +279,21 @@ class LeaveNotificationService
             if ($r !== null) {
                 $ids[$r['user_id']] = true;
             }
+        }
+
+        try {
+            foreach (DelegationService::getInstance()->activeLeaveApproverUserIds(
+                $status,
+                $managers,
+                $employeeId
+            ) as $delegateUserId) {
+                $ids[$delegateUserId] = true;
+            }
+        } catch (\Throwable $e) {
+            \logger()->warning('Could not resolve leave delegation notification recipients', [
+                'application_id' => (int) ($application['id'] ?? 0),
+                'error' => $e->getMessage(),
+            ]);
         }
 
         // The applicant must never be asked to approve their own request.

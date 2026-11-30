@@ -3,7 +3,7 @@ import Modal from '../../../components/ui/Modal';
 import Button from '../../../components/ui/Button';
 import { Plus } from 'lucide-react';
 import { workplanService } from '../../../api/services/workplanService';
-import type { UnitRef } from '../../../api/services/workplanService';
+import type { UnitRef, WorkplanObjective } from '../../../api/services/workplanService';
 import type { AppraisalCycle } from '../../../api/services/appraisalCycleService';
 import { appraisalCycleService, cycleLabel } from '../../../api/services/appraisalCycleService';
 
@@ -18,6 +18,8 @@ interface Props {
   /** Own section id (section heads only; subsection heads are server-pinned). */
   sectionId?: number | null;
   cycles: AppraisalCycle[];
+  /** When provided, the modal opens in edit mode for this existing record, using the same fields as add. */
+  record?: WorkplanObjective | null;
   onClose(): void;
   onSaved(message: string): void;
   onError(message: string): void;
@@ -33,13 +35,21 @@ interface RowState {
   subsection_id: string;
   target_date: string;
   cycle_ids: number[];
+  planned_start_date: string;
+  budget_amount: string;
+  resource_notes: string;
+}
+
+function getEditSourceId(record: WorkplanObjective | null, sources: Props['sources']): string {
+  if (!record) return '';
+  if (record.parent_objective_id != null) return String(record.parent_objective_id);
+  return sources.some((source) => Number(source.id) === record.id) ? String(record.id) : '';
 }
 
 /**
  * Section / Sub-section head activity form. Instead of picking a performance
- * contract, the head fetches the management-added (source / parent) activities
- * cascaded into their unit, then adds one or more of their own activities under
- * the selected source. Section heads can optionally cascade to a subsection
+ * contract, the head selects a management-added section activity, then adds
+ * one or more of their own activities under the selected source. Section heads can optionally cascade to a subsection
  * (the subsection field only appears when their section actually has one).
  */
 export default function TierAddWorkplanModal({
@@ -49,17 +59,33 @@ export default function TierAddWorkplanModal({
   subsections,
   sectionId,
   cycles = [],
+  record = null,
   onClose,
   onSaved,
   onError,
 }: Props) {
   const [liveCycles, setLiveCycles] = useState<AppraisalCycle[] | null>(null);
-  const [sourceId, setSourceId] = useState('');
+  const [sourceId, setSourceId] = useState(() => getEditSourceId(record, sources));
   const [rows, setRows] = useState<RowState[]>([]);
   const [saving, setSaving] = useState(false);
 
-  const hasSubsections = subsections.length > 0;
+  const isEdit = record != null;
   const allCycles = liveCycles ?? cycles;
+
+  // In edit mode, ensure the record's parent source is always available as a
+  // selectable option even if it is no longer returned by sectionSources.
+  const sourcesWithFallback =
+    isEdit &&
+    record?.parent_objective_id != null &&
+    !sources.some((source) => Number(source.id) === Number(record.parent_objective_id))
+      ? [
+          ...sources,
+          {
+            id: Number(record.parent_objective_id),
+            objective: record.parent_objective ?? `Source #${record.parent_objective_id}`,
+          },
+        ]
+      : sources;
 
   // Refresh appraisal cycles whenever the form opens so the quarter picker is
   // never empty even if the page-level reference fetch failed earlier.
@@ -81,9 +107,28 @@ export default function TierAddWorkplanModal({
 
   useEffect(() => {
     if (!isOpen) return;
-    setSourceId('');
-    setRows([]);
-  }, [isOpen]);
+    setSourceId(getEditSourceId(record, sources));
+    setRows(
+      record
+        ? [
+            {
+              objective: record.objective,
+              subsection_id: record.subsection_id ? String(record.subsection_id) : '',
+              target_date: record.planned_end_date ?? '',
+              cycle_ids: record.cycle_ids
+                ? record.cycle_ids
+                    .split(',')
+                    .map(Number)
+                    .filter((n) => !isNaN(n))
+                : [],
+                planned_start_date: record.planned_start_date ?? '',
+                budget_amount: record.budget_amount != null ? String(record.budget_amount) : '',
+                resource_notes: record.resource_notes ?? '',
+            },
+          ]
+        : [],
+    );
+  }, [isOpen, record, sources]);
 
   if (!isOpen) return null;
 
@@ -95,13 +140,16 @@ export default function TierAddWorkplanModal({
         subsection_id: '',
         target_date: '',
         cycle_ids: [],
+        planned_start_date: '',
+        budget_amount: '',
+        resource_notes: '',
       },
     ]);
   const updateRow = (idx: number, patch: Partial<RowState>) =>
     setRows((r) => r.map((row, i) => (i === idx ? { ...row, ...patch } : row)));
   const removeRow = (idx: number) => setRows((r) => r.filter((_, i) => i !== idx));
   const submit = async () => {
-    if (!sourceId) {
+    if (!isEdit && !sourceId) {
       onError('Select the source activity added by management first.');
       return;
     }
@@ -120,36 +168,57 @@ export default function TierAddWorkplanModal({
 
     setSaving(true);
     try {
-      const items = rows.map((row) => {
+      if (isEdit && record) {
+        // Edit the single existing activity in place using the same fields as add.
+        const row = rows[0];
         const payload: Record<string, any> = {
           objective: row.objective.trim(),
           performance_contract_id: null,
-          parent_objective_id: Number(sourceId),
           planned_end_date: row.target_date || null,
+          budget_amount: row.budget_amount === '' ? 0 : Number(row.budget_amount),
+          resource_notes: row.resource_notes.trim() || null,
           cycle_ids: row.cycle_ids.join(','),
         };
         if (kind === 'section') {
           if (sectionId) payload.section_id = Number(sectionId);
-          if (hasSubsections && row.subsection_id)
-            payload.subsection_id = Number(row.subsection_id);
+          // Explicitly clear subsection_id when "Keep at section level" is
+          // selected so an activity can be moved back from subsection to
+          // section level (undo cascade). An empty value is sent as null.
+          payload.subsection_id = row.subsection_id ? Number(row.subsection_id) : null;
         }
-        return payload;
-      });
+        await workplanService.update(record.id, payload);
+        onSaved('Activity updated.');
+      } else {
+        const items = rows.map((row) => {
+          const payload: Record<string, any> = {
+            objective: row.objective.trim(),
+            performance_contract_id: null,
+            parent_objective_id: Number(sourceId),
+            planned_end_date: row.target_date || null,
+            cycle_ids: row.cycle_ids.join(','),
+          };
+          if (kind === 'section') {
+            if (sectionId) payload.section_id = Number(sectionId);
+            if (row.subsection_id) payload.subsection_id = Number(row.subsection_id);
+          }
+          return payload;
+        });
 
-      // One parent activity -> many head-planned activities, each created under it.
-      for (const payload of items) {
-        await workplanService.create(payload);
+        // One parent activity -> many head-planned activities, each created under it.
+        for (const payload of items) {
+          await workplanService.create(payload);
+        }
+        const noCycle = items.some((it) => it.cycle_ids === '');
+        onSaved(
+          noCycle
+            ? `${items.length} activit${
+                items.length === 1 ? 'y' : 'ies'
+              } added. Some have no appraisal cycle — KPIs linked to them will not appear in any appraisal.`
+            : `${items.length} activit${
+                items.length === 1 ? 'y' : 'ies'
+              } added under the selected source.`,
+        );
       }
-      const noCycle = items.some((it) => it.cycle_ids === '');
-      onSaved(
-        noCycle
-          ? `${items.length} activit${
-              items.length === 1 ? 'y' : 'ies'
-            } added. Some have no appraisal cycle — KPIs linked to them will not appear in any appraisal.`
-          : `${items.length} activit${
-              items.length === 1 ? 'y' : 'ies'
-            } added under the selected source.`,
-      );
       onClose();
     } catch (err: any) {
       onError(err.response?.data?.message || 'Failed to save the activities.');
@@ -162,25 +231,36 @@ export default function TierAddWorkplanModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={kind === 'section' ? 'Add Section Workplan' : 'Add Subsection Workplan'}
+      title={
+        isEdit
+          ? kind === 'section'
+            ? 'Edit Section Workplan'
+            : 'Edit Subsection Workplan'
+          : kind === 'section'
+            ? 'Add Section Workplan'
+            : 'Add Subsection Workplan'
+      }
       size="xl"
     >
       <div className="space-y-4">
         <div>
-          <label className={labelCls}>Source Activity (added by management) *</label>
-          {sources.length === 0 ? (
+          <label className={labelCls}>
+            Source Activity (added by management){isEdit ? '' : ' *'}
+          </label>
+          {sourcesWithFallback.length === 0 ? (
             <p className="text-sm text-amber-600 dark:text-amber-400 rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 px-3 py-2">
-              No management-added activities are available yet. Wait for your supervisor to cascade
-              work to your unit.
+              No management-added activities are available yet. Wait for your supervisor to assign
+              work to your section.
             </p>
           ) : (
             <select
               className={inputCls}
               value={sourceId}
+              disabled={isEdit}
               onChange={(e) => setSourceId(e.target.value)}
             >
               <option value="">— Select source activity —</option>
-              {sources.map((s) => (
+              {sourcesWithFallback.map((s) => (
                 <option key={s.id} value={String(s.id)}>
                   {s.objective}
                 </option>
@@ -202,13 +282,15 @@ export default function TierAddWorkplanModal({
               <span className="text-xs font-semibold uppercase tracking-wide text-primary-600">
                 Activity #{idx + 1}
               </span>
-              <button
-                type="button"
-                onClick={() => removeRow(idx)}
-                className="text-xs text-red-600 hover:underline"
-              >
-                Remove
-              </button>
+              {!isEdit ? (
+                <button
+                  type="button"
+                  onClick={() => removeRow(idx)}
+                  className="text-xs text-red-600 hover:underline"
+                >
+                  Remove
+                </button>
+              ) : null}
             </div>
 
             <div>
@@ -224,6 +306,15 @@ export default function TierAddWorkplanModal({
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div>
+                <label className={labelCls}>Start Date</label>
+                <input
+                  type="date"
+                  className={inputCls}
+                  value={row.planned_start_date}
+                  onChange={(e) => updateRow(idx, { planned_start_date: e.target.value })}
+                />
+              </div>
+              <div>
                 <label className={labelCls}>Target Date (Timeline)</label>
                 <input
                   type="date"
@@ -232,9 +323,9 @@ export default function TierAddWorkplanModal({
                   onChange={(e) => updateRow(idx, { target_date: e.target.value })}
                 />
               </div>
-              {kind === 'section' && hasSubsections && (
-                <div className={hasSubsections ? 'md:col-span-2' : ''}>
-                  <label className={labelCls}>Cascade to Subsection (optional)</label>
+              {kind === 'section' ? (
+                <div className="md:col-span-2">
+                  <label className={labelCls}>Assign to Subsection (optional)</label>
                   <select
                     className={inputCls}
                     value={row.subsection_id}
@@ -248,7 +339,7 @@ export default function TierAddWorkplanModal({
                     ))}
                   </select>
                 </div>
-              )}
+              ) : null}
             </div>
 
             <div>
@@ -284,23 +375,27 @@ export default function TierAddWorkplanModal({
           </div>
         ))}
 
-        <button
-          type="button"
-          onClick={addRow}
-          className="w-full rounded-lg border border-dashed border-primary-300 dark:border-primary-800 py-2.5 text-sm font-medium text-primary-600 hover:bg-primary-50/50 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5"
-        >
-          <Plus className="h-4 w-4" />
-          Add another activity
-        </button>
+        {!isEdit ? (
+          <button
+            type="button"
+            onClick={addRow}
+            className="w-full rounded-lg border border-dashed border-primary-300 dark:border-primary-800 py-2.5 text-sm font-medium text-primary-600 hover:bg-primary-50/50 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5"
+          >
+            <Plus className="h-4 w-4" />
+            Add another activity
+          </button>
+        ) : null}
 
         <div className="flex justify-end gap-2 pt-2 border-t dark:border-slate-700">
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={submit} disabled={saving || sources.length === 0}>
+          <Button onClick={submit} disabled={saving || sourcesWithFallback.length === 0}>
             {saving
               ? 'Saving…'
-              : `Save ${rows.length || ''} activit${rows.length === 1 ? 'y' : 'ies'}`}
+              : isEdit
+                ? 'Save Changes'
+                : `Save ${rows.length || ''} activit${rows.length === 1 ? 'y' : 'ies'}`}
           </Button>
         </div>
       </div>

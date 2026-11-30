@@ -242,10 +242,8 @@ export const workplanService = {
     return res.data;
   },
   /**
-   * Returns ONLY the management-cascaded source activities for the caller's
-   * unit (section/subsection heads). The backend filters by unit scope,
-   * parent_objective_id IS NOT NULL, and created_by != self — so a section
-   * head never sees another department's cascaded work.
+   * Returns management-added sources: section-level activities in the
+   * caller's section, including the parent section for subsection heads.
    */
   sectionSources: async (
     view: 'section' | 'subsection',

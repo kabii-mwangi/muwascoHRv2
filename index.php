@@ -38,7 +38,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/backend/bootstrap.php';
 \App\Middleware\SecurityMiddleware::run();
 
-$shell = __DIR__ . '/index.html';
+$shell = __DIR__ . '/backend/public/index.html';
 if (!is_file($shell)) {
     // The frontend has not been built yet (fresh clone, or a failed build).
     // Say so explicitly rather than returning a blank page, and never leak a
@@ -50,7 +50,27 @@ if (!is_file($shell)) {
     exit;
 }
 
+$html = file_get_contents($shell);
+if ($html === false) {
+    http_response_code(500);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo "The built application shell could not be read.\n";
+    exit;
+}
+
+$basePath = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+if ($basePath === '.') {
+    $basePath = '';
+}
+$baseUrl = htmlspecialchars($basePath . '/', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$html = str_replace(
+    ['href="/assets/', 'src="/assets/', 'href="/manifest.webmanifest"'],
+    ['href="assets/', 'src="assets/', 'href="manifest.webmanifest"'],
+    $html,
+);
+$html = preg_replace('/<head>/i', '<head><base href="' . $baseUrl . '">', $html, 1) ?? $html;
+
 header('Content-Type: text/html; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-cache, must-revalidate');
-readfile($shell);
+echo $html;

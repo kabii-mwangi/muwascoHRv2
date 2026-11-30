@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Notifications;
 
 use App\Helpers\Database;
+use App\Services\DelegationService;
 use App\Services\Notification\NotificationDispatcher;
 use App\Services\NotificationService;
 use PHPUnit\Framework\TestCase;
@@ -87,6 +88,7 @@ final class InAppEmailMirrorTest extends TestCase
 
     protected function tearDown(): void
     {
+        DelegationService::resetInstance();
         Database::getInstance()->setConnection(null);
 
         if ($this->conn !== null) {
@@ -280,6 +282,29 @@ final class InAppEmailMirrorTest extends TestCase
         $this->assertSame('pending', $log['status']);
     }
 
+    public function testActiveApproverDelegatesAreResolvedForTheirStageAndScope(): void
+    {
+        $yesterday = date('Y-m-d', strtotime('-1 day'));
+        $tomorrow = date('Y-m-d', strtotime('+1 day'));
+
+        $this->insertDelegation(2, 7, ['leave:manage', 'leave:approve'], $yesterday, $tomorrow, 'active');
+        $this->insertDelegation(3, 8, ['leave:manage', 'leave:approve'], $yesterday, $tomorrow, 'active');
+        $this->insertDelegation(3, 7, ['leave:manage', 'leave:approve'], $yesterday, $tomorrow, 'pending');
+        $this->insertDelegation(3, 7, ['leave:manage', 'leave:approve'], $yesterday, $yesterday, 'active');
+        $this->insertDelegation(3, 7, ['leave:manage'], $yesterday, $tomorrow, 'active');
+        $this->insertDelegation(3, 7, ['leave:approve'], $yesterday, $tomorrow, 'active');
+        $this->insertDelegation(1, 7, ['leave:manage', 'leave:approve'], $yesterday, $tomorrow, 'active');
+
+        DelegationService::resetInstance();
+        $delegateUserIds = DelegationService::getInstance()->activeLeaveApproverUserIds(
+            'pending_dept_head',
+            ['department_id' => 7],
+            1
+        );
+
+        $this->assertSame([2], $delegateUserIds);
+    }
+
     /**
      * Scratch schema: the columns every query in the mirror path touches,
      * shaped exactly like production (025 + migration 094 dedupe_key +
@@ -303,6 +328,22 @@ final class InAppEmailMirrorTest extends TestCase
             employee_id varchar(50) DEFAULT NULL,
             email varchar(255) DEFAULT NULL,
             phone varchar(50) DEFAULT NULL,
+            employee_status varchar(20) NOT NULL DEFAULT \'active\',
+            department_id int(11) NOT NULL DEFAULT 7,
+            PRIMARY KEY (id)
+        ) ENGINE=InnoDB');
+
+        $m->query('CREATE TABLE delegations (
+            id int(11) NOT NULL AUTO_INCREMENT,
+            delegator_user_id int(11) NOT NULL,
+            delegate_user_id int(11) NOT NULL,
+            delegated_role varchar(50) NOT NULL,
+            scope_type varchar(20) NOT NULL,
+            scope_id int(11) NOT NULL,
+            permissions text NOT NULL,
+            start_date date NOT NULL,
+            end_date date NOT NULL,
+            status varchar(20) NOT NULL,
             PRIMARY KEY (id)
         ) ENGINE=InnoDB');
 
@@ -372,5 +413,43 @@ final class InAppEmailMirrorTest extends TestCase
         $m->query('INSERT INTO notification_preferences (user_id, email_enabled) VALUES (2, 0)');
         // Explicitly ON - the shape migration 107 leaves behind.
         $m->query('INSERT INTO notification_preferences (user_id, email_enabled) VALUES (3, 1)');
+    }
+
+    /**
+     * @param list<string> $permissions
+     */
+    private function insertDelegation(
+        int $delegateUserId,
+        int $scopeId,
+        array $permissions,
+        string $startDate,
+        string $endDate,
+        string $status
+    ): void {
+        $delegatorUserId = 3;
+        $delegatedRole = 'dept_head';
+        $scopeType = 'department';
+        $permissionJson = json_encode($permissions);
+
+        $stmt = $this->conn->prepare("
+            INSERT INTO delegations
+                (delegator_user_id, delegate_user_id, delegated_role, scope_type, scope_id,
+                 permissions, start_date, end_date, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+        $stmt->bind_param(
+            'iississss',
+            $delegatorUserId,
+            $delegateUserId,
+            $delegatedRole,
+            $scopeType,
+            $scopeId,
+            $permissionJson,
+            $startDate,
+            $endDate,
+            $status
+        );
+        $stmt->execute();
+        $stmt->close();
     }
 }

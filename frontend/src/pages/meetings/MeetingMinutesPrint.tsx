@@ -138,7 +138,7 @@ const MeetingMinutesPrint = ({
               <div id="minutes-print-doc" className="text-gray-900">
                 <div className="text-center border-b-4 border-blue-900 pb-4 mb-6">
                   <img
-                    src="/assets/muwascologo.png"
+                    src="assets/muwascologo.png"
                     alt="MUWASCO Logo"
                     className="h-16 mx-auto mb-2 object-contain"
                   />

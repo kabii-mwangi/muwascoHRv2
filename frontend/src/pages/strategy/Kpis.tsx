@@ -12,22 +12,19 @@ import {
   type KpiListPayload,
 } from '../../api/services/kpiService';
 
-/**
- * Sectional Objectives / KPIs — the scoring units consumed by the appraisal
- * workflow (emulates the legacy kpi.php on the modern API).
- *
- * Scoping is decided entirely by the backend (hr_manager is the apex role and
- * sees everything; heads are scoped to their own unit). This page renders
- * whatever the API allows the caller to see and do.
- */
-
 const parseIds = (raw: string | null | undefined): number[] =>
   (raw || '')
     .split(',')
     .map((s) => parseInt(s.trim(), 10))
     .filter((n) => !Number.isNaN(n) && n > 0);
 
-/** Match an activity to an employee's assignable organizational unit. */
+/** Match an activity to an employee's assignable organizational unit.
+ * Mirrors backend SectionalObjectiveController::activityMatchesEmployee:
+ * - department must agree when both sides are resolved
+ * - section heads only see section-level activities (no subsection) in their own section
+ * - everyone else: activity section_id/subsection_id (when present on the activity)
+ *   must match the employee's unit
+ */
 function activityMatchesEmployee(act: KpiActivity, emp: KpiEmployee): boolean {
   if (
     act.department_id &&
@@ -35,26 +32,24 @@ function activityMatchesEmployee(act: KpiActivity, emp: KpiEmployee): boolean {
     Number(act.department_id) !== Number(emp.department_id)
   )
     return false;
+
   const employeeType = (emp.employee_type || '').toLowerCase();
   const isSectionHead = employeeType === 'section_head' || employeeType === 'section_manager';
-  const isSubSectionHead =
-    employeeType === 'sub_section_head' || employeeType === 'subsection_head';
+
+  // Section heads: department-level activities (no section) are assignable to
+  // section heads in the same department. Section-level activities must match.
   if (isSectionHead) {
-    // Section heads see section-level activities only (no subsection_id filter).
-    if (!act.section_id || Number(act.section_id) !== Number(emp.section_id || 0)) return false;
-    if (act.subsection_id) return false;
-  }
-  if (isSubSectionHead) {
-    // Subsection heads see activities scoped to their own section AND subsection.
-    if (!act.section_id || Number(act.section_id) !== Number(emp.section_id || 0)) return false;
-    if (!act.subsection_id || Number(act.subsection_id) !== Number(emp.subsection_id || 0))
-      return false;
-  } else {
-    // Regular employees match on section and subsection (when present).
     if (act.section_id && Number(act.section_id) !== Number(emp.section_id || 0)) return false;
-    if (act.subsection_id && Number(act.subsection_id) !== Number(emp.subsection_id || 0))
-      return false;
+    if (act.subsection_id) return false;
+    return true;
   }
+
+  // Subsection heads and regular employees: section (if present) must match,
+  // subsection (if present) must match. Department-level activities (no
+  // section/subsection) match anyone in the same department.
+  if (act.section_id && Number(act.section_id) !== Number(emp.section_id || 0)) return false;
+  if (act.subsection_id && Number(act.subsection_id) !== Number(emp.subsection_id || 0))
+    return false;
   return true;
 }
 
@@ -80,11 +75,38 @@ export default function Kpis() {
 
   // Form state
   const [formName, setFormName] = useState('');
+  const [formMaxScore, setFormMaxScore] = useState('');
   const [formEmpIds, setFormEmpIds] = useState<number[]>([]);
   const [formActIds, setFormActIds] = useState<number[]>([]);
-  const [formObjectiveMarks, setFormObjectiveMarks] = useState<Record<number, number>>({});
   const [formActive, setFormActive] = useState(true);
   const [formRecurrent, setFormRecurrent] = useState(false);
+
+  // Ordered add/edit flow: 1. Linked Objectives → 2. Select Employees → 3. KPI Name → 4. Aggregate Max Score.
+  // The employee list is driven by the section(s) mapped to the selected objective(s).
+  // A step is "complete" once its required input is provided; the stepper highlights the next step to finish.
+  const stepComplete = useMemo<Record<number, boolean>>(() => {
+    const maxScore = Number(formMaxScore);
+    return {
+      1: formActIds.length > 0,
+      2: formEmpIds.length > 0,
+      3: formName.trim().length > 0,
+      4: Number.isInteger(maxScore) && maxScore > 0,
+    };
+  }, [formActIds, formName, formMaxScore, formEmpIds]);
+
+  const activeStep = useMemo<number>(() => {
+    for (const step of [1, 2, 3, 4]) {
+      if (!stepComplete[step]) return step;
+    }
+    return 4;
+  }, [stepComplete]);
+
+  const stepLabels: Record<number, string> = {
+    1: 'Linked Objectives',
+    2: 'Select Employees',
+    3: 'KPI Name',
+    4: 'Aggregate Max Score',
+  };
 
   const userId = Number((user as any)?.id ?? (user as any)?.user_id ?? 0);
 
@@ -109,7 +131,10 @@ export default function Kpis() {
   const activities = data?.activities ?? [];
   const linkedActivities = data?.linked_activities ?? [];
   const cycles = data?.cycles ?? [];
-  const objectives = data?.objectives ?? [];
+  const objectives =
+    (data?.objectives ?? []).filter(
+      (k, i, self) => self.findIndex((x) => Number(x.id) === Number(k.id)) === i,
+    ) || null;
   const canManage = !!data?.can_manage;
   const role = data?.scope.role || '';
   const employeeScopeHint =
@@ -177,71 +202,138 @@ export default function Kpis() {
   }, [objectives, search, assignedEmployeeNames]);
 
   const totalMarks = filtered.reduce((s, k) => s + Number(k.max_score || 0), 0);
-  const formMaxScore = formActIds.reduce(
-    (total, activityId) => total + (formObjectiveMarks[activityId] || 0),
-    0,
-  );
+  // Sections derived from the currently linked objectives (activities).
+  const selectedSections = useMemo(() => {
+    const sections = new Set<number>();
+    formActIds.forEach((actId) => {
+      const act = activityById.get(actId);
+      if (act?.section_id != null) sections.add(Number(act.section_id));
+    });
+    return sections;
+  }, [formActIds, activityById]);
+
+  // Section heads can assign direct staff and subsection heads; subsection
+  // heads can assign staff in the selected activity's subsection.
+  const filteredEmployees = useMemo(() => {
+    if (formActIds.length === 0 || selectedSections.size === 0) return [];
+    const selectedActivities = formActIds.map((id) => activityById.get(id));
+    if (selectedActivities.some((activity) => !activity?.section_id)) return [];
+    return employees.filter((emp) => {
+      if (emp.section_id == null || !selectedSections.has(Number(emp.section_id))) return false;
+      if (role === 'sub_section_head') {
+        if (emp.subsection_id == null) return false;
+        return selectedActivities.some(
+          (activity) =>
+            activity?.subsection_id != null &&
+            Number(activity.section_id) === Number(emp.section_id) &&
+            Number(activity.subsection_id) === Number(emp.subsection_id),
+        );
+      }
+
+      const empType = (emp.employee_type || '').toLowerCase();
+      const isSubSectionHead =
+        empType === 'sub_section_head' || empType === 'subsection_head';
+      if (emp.subsection_id == null) return !isSubSectionHead;
+      return isSubSectionHead;
+    });
+  }, [employees, formActIds, activityById, selectedSections, role]);
+
+  useEffect(() => {
+    if (!modal.open) return;
+    const eligibleEmployeeIds = new Set(filteredEmployees.map((employee) => Number(employee.id)));
+    setFormEmpIds((ids) => ids.filter((id) => eligibleEmployeeIds.has(id)));
+  }, [modal.open, filteredEmployees]);
 
   const selectedEmployees = useMemo(
     () =>
       formEmpIds
-        .map((id) => employees.find((e) => Number(e.id) === id))
+        .map((id) => filteredEmployees.find((e) => Number(e.id) === id))
         .filter((e): e is KpiEmployee => !!e),
-    [formEmpIds, employees],
+    [formEmpIds, filteredEmployees],
   );
 
-  // Activities shown in the modal: those matching ANY selected employee, plus
-  // already-linked ones (kept visible in edit mode so they can be unlinked).
+  // Activities shown in the modal: all available activities plus already-linked
+  // ones (kept visible in edit mode so they can be unlinked).
   const modalActivities = useMemo(() => {
-    if (!modal.open || selectedEmployees.length === 0) return [];
+    if (!modal.open) return [];
     const linkedActivityIds = new Set(formActIds);
     const activityMap = new Map<number, KpiActivity>();
     [
       ...activities,
       ...linkedActivities.filter((activity) => linkedActivityIds.has(Number(activity.id))),
     ].forEach((activity) => activityMap.set(Number(activity.id), activity));
-    return Array.from(activityMap.values()).filter(
-      (a) =>
-        formActIds.includes(Number(a.id)) ||
-        selectedEmployees.some((emp) => activityMatchesEmployee(a, emp)),
-    );
-  }, [modal.open, formActIds, selectedEmployees, activities, linkedActivities]);
+    return Array.from(activityMap.values());
+  }, [modal.open, formActIds, activities, linkedActivities]);
   const activityScopeHint =
     role === 'dept_head' || role === 'hr_manager'
-      ? 'Only activities assigned to the selected section(s) are shown. Department-wide activities must be cascaded to a section before they can be linked to a section head KPI.'
-      : "Objectives shown are scoped to the selected employees' unit.";
-  const noMatchingActivitiesMessage =
-    role === 'dept_head' || role === 'hr_manager'
-      ? 'No section-specific workplan activities match the selected section head(s). Create or cascade activities to those section(s) first.'
-      : 'No matching workplan activities.';
+      ? 'Choose objectives mapped to a section. Department-wide activities must be cascaded to a section before they can be linked to a KPI.'
+      : 'Objectives shown are limited to activities available in your unit.';
+  const eligibleEmployeeHint =
+    role === 'sub_section_head'
+      ? 'Eligible employees are limited to staff assigned to your subsection.'
+      : 'Eligible employees are limited to the section(s) mapped to the selected objective(s): staff with no subsection, plus subsection heads within that section.';
 
   const openAdd = () => {
     setFormName('');
+    setFormMaxScore('');
     setFormEmpIds([]);
     setFormActIds([]);
-    setFormObjectiveMarks({});
     setFormActive(true);
     setFormRecurrent(false);
     setError('');
     setModal({ open: true, mode: 'add' });
   };
 
+  // Export KPIs for the current role view as CSV
+  const exportKpis = () => {
+    const header = [
+      'KPI Name',
+      'Linked Objectives',
+      'Department',
+      'Assigned Employees',
+      'Max Score',
+      'Active',
+      'Recurrent',
+    ].join(',');
+    // Include role info as first row for reference
+    const role = data?.scope.role || '';
+    const roleRow = `Role,${role}`;
+    const rows = filtered.map((k) => {
+      const actIds = parseIds(k.activity_ids);
+      const linked = actIds.map((id) => activityLabel(id) || `#${id}`).join('; ');
+      const empNames = assignedEmployeeNames(k).join('; ');
+      const active = k.is_active ? 'Yes' : 'No';
+      const recurrent = k.is_recurrent ? 'Yes' : 'No';
+      const dept = k.department_name || '';
+      const esc = (s: string) => `"${s.replace(/"/g, '""')}"`;
+      return [
+        esc(k.name),
+        esc(linked),
+        esc(dept),
+        esc(empNames),
+        k.max_score,
+        active,
+        recurrent,
+      ].join(',');
+    });
+    const csvContent = [roleRow, header, ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', 'kpis_export.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   const openEdit = (k: Kpi) => {
     setFormName(k.name);
+    setFormMaxScore(String(k.max_score));
     setFormEmpIds(parseIds(k.assigned_to_employee_ids));
     const activityIds = parseIds(k.activity_ids);
     setFormActIds(activityIds);
-    const baseMark = activityIds.length > 0 ? Math.floor(k.max_score / activityIds.length) : 0;
-    let remainingMarks = Math.max(0, k.max_score - baseMark * activityIds.length);
-    setFormObjectiveMarks(
-      Object.fromEntries(
-        activityIds.map((id) => {
-          const marks = baseMark + (remainingMarks > 0 ? 1 : 0);
-          remainingMarks -= remainingMarks > 0 ? 1 : 0;
-          return [id, marks];
-        }),
-      ),
-    );
     setFormActive(!!k.is_active);
     setFormRecurrent(!!k.is_recurrent);
     setError('');
@@ -250,35 +342,35 @@ export default function Kpis() {
 
   const toggleEmp = (id: number) =>
     setFormEmpIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
-  const toggleAct = (id: number) => {
+  const toggleAct = (id: number) =>
     setFormActIds((ids) =>
       ids.includes(id) ? ids.filter((activityId) => activityId !== id) : [...ids, id],
     );
-    setFormObjectiveMarks((marks) => {
-      if (formActIds.includes(id)) {
-        return Object.fromEntries(
-          Object.entries(marks).filter(([activityId]) => Number(activityId) !== id),
-        );
-      }
-      return { ...marks, [id]: marks[id] ?? 0 };
-    });
-  };
 
   const save = async () => {
-    if (!formName.trim()) {
-      setError('KPI name is required.');
-      return;
-    }
-    if (formEmpIds.length === 0) {
-      setError('Select at least one employee.');
-      return;
-    }
     if (formActIds.length === 0) {
       setError('Select at least one workplan activity.');
       return;
     }
-    if (formMaxScore <= 0) {
-      setError('Assign marks to at least one linked objective.');
+    if (!formName.trim()) {
+      setError('KPI name is required.');
+      return;
+    }
+    const maxScore = Number(formMaxScore);
+    if (!Number.isInteger(maxScore) || maxScore <= 0) {
+      setError('Enter an aggregate max score greater than zero.');
+      return;
+    }
+    if (formEmpIds.length === 0) {
+      setError('Select at least one employee from the linked objective section.');
+      return;
+    }
+    if (
+      formEmpIds.some(
+        (id) => !filteredEmployees.some((employee) => Number(employee.id) === id),
+      )
+    ) {
+      setError('Selected employees must belong to a linked objective section.');
       return;
     }
     setSaving(true);
@@ -286,11 +378,8 @@ export default function Kpis() {
     try {
       const payload = {
         name: formName.trim(),
-        max_score: formMaxScore,
+        max_score: maxScore,
         activity_ids: formActIds,
-        objective_marks: Object.fromEntries(
-          formActIds.map((activityId) => [activityId, formObjectiveMarks[activityId] || 0]),
-        ),
         assigned_to_employee_ids: formEmpIds,
         is_active: formActive,
         is_recurrent: formRecurrent,
@@ -357,16 +446,30 @@ export default function Kpis() {
             <RefreshCw className="h-4 w-4 mr-2" />
             Refresh
           </Button>
-          {canManage && (
-            <Button onClick={openAdd}>
-              <Plus className="h-4 w-4 mr-2" />
-              Add KPI
-            </Button>
-          )}
+          {/* Buttons: Add KPI gated by canManage, Export visible for section heads and above */}
+          <>
+            {canManage && (
+              <Button onClick={openAdd}>
+                <Plus className="h-4 w-4 mr-2" />
+                Add KPI
+              </Button>
+            )}
+            {[
+              'section_head',
+              'section_manager',
+              'dept_head',
+              'hr_manager',
+              'sub_section_head',
+            ].includes(role) && (
+              <Button variant="outline" onClick={exportKpis}>
+                Export
+              </Button>
+            )}
+          </>
         </div>
       </div>
 
-      {/* Strategy & Performance module tabs (shared — includes KPIs link) */}
+      {/* Strategy & Performance module tabs (shared  —  includes KPIs link) */}
       <StrategyTabs />
 
       {(error || notice) && (
@@ -377,9 +480,9 @@ export default function Kpis() {
               : 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300'
           }`}
         >
-          {error ? '⚠' : '✓'} <span className="flex-1">{error || notice}</span>
+          {error ? 'Error' : 'Notice'} <span className="flex-1">{error || notice}</span>
           <button onClick={() => (error ? setError('') : setNotice(''))} className="font-bold">
-            ×
+            Dismiss
           </button>
         </div>
       )}
@@ -429,7 +532,7 @@ export default function Kpis() {
 
         {filtered.length === 0 ? (
           <div className="p-10 text-center text-gray-500 dark:text-gray-400">
-            <p className="text-3xl mb-2">📊</p>
+            <p className="text-3xl mb-2">No KPIs Found </p>
             <h3 className="font-semibold text-gray-900 dark:text-gray-100">No KPIs Found</h3>
             <p className="text-sm mt-1">
               {canManage
@@ -464,14 +567,14 @@ export default function Kpis() {
                 </tr>
               </thead>
               <tbody className="bg-white dark:bg-slate-800 divide-y divide-gray-200 dark:divide-slate-700">
-                {filtered.map((k) => {
+                {filtered.map((k, rowIndex) => {
                   const actIds = parseIds(k.activity_ids);
                   const empNames = assignedEmployeeNames(k);
                   const empNamesLabel = empNames.join(', ');
                   const edit = canEditRow(k);
                   return (
                     <tr
-                      key={k.id}
+                      key={`kpi-${k.id}-${rowIndex}`}
                       className="hover:bg-gray-50 dark:hover:bg-slate-700/50 align-top"
                     >
                       <td className="px-4 py-3 text-sm font-semibold text-gray-900 dark:text-gray-100">
@@ -479,16 +582,19 @@ export default function Kpis() {
                       </td>
                       <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300 max-w-xs">
                         <div className="space-y-1">
-                          {actIds.length === 0 && <span className="text-gray-400">—</span>}
-                          {actIds.map((id) => {
+                          {actIds.length === 0 && <span className="text-gray-400"> — </span>}
+                          {actIds.map((id, actIdx) => {
                             const act = activityById.get(id);
                             return (
-                              <div key={id} className="flex flex-wrap items-center gap-1">
+                              <div
+                                key={`r${rowIndex}-act${actIdx}-${id}`}
+                                className="flex flex-wrap items-center gap-1"
+                              >
                                 <span>{activityLabel(id) || `#${id}`}</span>
                                 {act &&
-                                  parseIds(act.cycle_ids).map((cid) => (
+                                  parseIds(act.cycle_ids).map((cid, cidIdx) => (
                                     <span
-                                      key={cid}
+                                      key={`r${rowIndex}-a${actIdx}-c${cidIdx}-${cid}`}
                                       className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300"
                                     >
                                       {cycleNames.get(cid) || `Q${cid}`}
@@ -500,13 +606,13 @@ export default function Kpis() {
                         </div>
                       </td>
                       <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300 whitespace-nowrap">
-                        {k.department_name || '—'}
+                        {k.department_name || ' — '}
                       </td>
                       <td
                         className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300 max-w-[220px]"
                         title={empNamesLabel}
                       >
-                        {empNamesLabel || '—'}
+                        {empNamesLabel || ' — '}
                       </td>
                       <td className="px-4 py-3 text-sm text-center font-bold text-gray-900 dark:text-gray-100">
                         {k.max_score}
@@ -596,91 +702,54 @@ export default function Kpis() {
         size="2xl"
       >
         {modal.open && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className={labelCls}>KPI Name *</label>
-                <input
-                  className={inputCls}
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  placeholder="e.g. Customer Satisfaction Score"
-                />
-              </div>
-              <div>
-                <label className={labelCls}>Aggregate Max Score *</label>
-                <input
-                  type="number"
-                  min={0}
-                  className={inputCls}
-                  value={formMaxScore}
-                  readOnly
-                  aria-readonly="true"
-                />
-                <p className="mt-1 text-xs text-gray-500">
-                  Automatically calculated from the marks assigned to linked objectives.
-                </p>
-              </div>
-            </div>
-
-            {error && <p className="text-sm text-red-600">{error}</p>}
-
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className={labelCls + ' mb-0'}>Assign to Employees *</label>
-                <div className="flex items-center gap-3 text-xs">
-                  <button
-                    type="button"
-                    className="underline text-primary-600"
-                    onClick={() => setFormEmpIds(employees.map((e) => Number(e.id)))}
-                  >
-                    Select All
-                  </button>
-                  <button
-                    type="button"
-                    className="underline text-gray-500"
-                    onClick={() => setFormEmpIds([])}
-                  >
-                    Deselect All
-                  </button>
-                  <span className="text-gray-400">{formEmpIds.length} selected</span>
-                </div>
-              </div>
-              {employeeScopeHint && (
-                <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">{employeeScopeHint}</p>
-              )}
-              <div className="max-h-56 overflow-y-auto border border-gray-200 dark:border-slate-600 rounded-md divide-y divide-gray-100 dark:divide-slate-700">
-                {employees.length === 0 && (
-                  <p className="p-3 text-sm text-gray-400">No employees available in your scope.</p>
-                )}
-                {employees.map((e) => (
-                  <label
-                    key={e.id}
-                    className="flex items-center gap-3 px-3 py-2 hover:bg-gray-50 dark:hover:bg-slate-700/50 cursor-pointer"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={formEmpIds.includes(Number(e.id))}
-                      onChange={() => toggleEmp(Number(e.id))}
-                      className="h-4 w-4 accent-primary-600"
-                    />
-                    <span className="text-sm font-medium text-gray-900 dark:text-gray-100 whitespace-nowrap">
-                      {e.first_name} {e.last_name}
+          <div className="space-y-6">
+            {/* Ordered entry flow: Linked Objectives → Select Employees → KPI Name → Aggregate Max Score */}
+            <div className="flex items-center gap-2 text-xs">
+              {[1, 2, 3, 4].map((step) => {
+                const done = stepComplete[step];
+                const highlight = activeStep === step;
+                return (
+                  <>
+                    <div
+                      key={`step-${step}-badge`}
+                      className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold border ${
+                        done
+                          ? 'bg-primary-600 border-primary-600 text-white'
+                          : highlight
+                            ? 'border-primary-600 text-primary-700 dark:text-primary-300'
+                            : 'border-gray-300 dark:border-slate-600 text-gray-500 dark:text-gray-400'
+                      }`}
+                    >
+                      {step}
+                    </div>
+                    {step < 4 && (
+                      <div
+                        key={`step-${step}-connector`}
+                        className={`h-px flex-1 ${
+                          done ? 'bg-primary-600' : 'bg-gray-200 dark:bg-slate-700'
+                        }`}
+                      />
+                    )}
+                    <span
+                      key={`step-${step}-label`}
+                      className={`ml-1.5 font-medium ${
+                        done
+                          ? 'text-gray-900 dark:text-gray-100'
+                          : highlight
+                            ? 'text-primary-700 dark:text-primary-300'
+                            : 'text-gray-500 dark:text-gray-400'
+                      }`}
+                    >
+                      {stepLabels[step]}
                     </span>
-                    <span className="text-xs text-gray-400 hidden md:inline">
-                      {(e.employee_type || '').replace(/_/g, ' ')}
-                    </span>
-                    <span className="text-xs text-gray-400 ml-auto hidden md:inline truncate max-w-[200px]">
-                      {[e.department_name, e.section_name].filter(Boolean).join(' · ')}
-                    </span>
-                  </label>
-                ))}
-              </div>
+                  </>
+                );
+              })}
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className={labelCls + ' mb-0'}>Linked Objectives *</label>
+                <label className={labelCls + ' mb-0'}>1. Linked Objectives *</label>
                 <div className="flex items-center gap-3 text-xs">
                   <button
                     type="button"
@@ -688,9 +757,6 @@ export default function Kpis() {
                     onClick={() => {
                       const activityIds = modalActivities.map((a) => Number(a.id));
                       setFormActIds(activityIds);
-                      setFormObjectiveMarks((marks) =>
-                        Object.fromEntries(activityIds.map((id) => [id, marks[id] ?? 0])),
-                      );
                     }}
                   >
                     Select All
@@ -700,7 +766,6 @@ export default function Kpis() {
                     className="underline text-gray-500"
                     onClick={() => {
                       setFormActIds([]);
-                      setFormObjectiveMarks({});
                     }}
                   >
                     Deselect All
@@ -710,11 +775,8 @@ export default function Kpis() {
               </div>
               <p className="text-xs text-gray-400 mb-1">{activityScopeHint}</p>
               <div className="max-h-56 overflow-y-auto border border-gray-200 dark:border-slate-600 rounded-md divide-y divide-gray-100 dark:divide-slate-700">
-                {formEmpIds.length === 0 && (
-                  <p className="p-3 text-sm text-gray-400">Select at least one employee first.</p>
-                )}
-                {formEmpIds.length > 0 && modalActivities.length === 0 && (
-                  <p className="p-3 text-sm text-gray-400">{noMatchingActivitiesMessage}</p>
+                {modalActivities.length === 0 && (
+                  <p className="p-3 text-sm text-gray-400">No linked objectives available.</p>
                 )}
                 {modalActivities.map((a) => (
                   <div
@@ -740,6 +802,7 @@ export default function Kpis() {
                         )}
                         <span className="flex flex-wrap gap-1 mt-1">
                           {formActIds.includes(Number(a.id)) &&
+                            selectedEmployees.length > 0 &&
                             !selectedEmployees.some((emp) => activityMatchesEmployee(a, emp)) && (
                               <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
                                 Existing link is outside the selected unit — unselect to remove
@@ -755,9 +818,9 @@ export default function Kpis() {
                               {a.section_name}
                             </span>
                           )}
-                          {parseIds(a.cycle_ids).map((cid) => (
+                          {parseIds(a.cycle_ids).map((cid, cidIdx) => (
                             <span
-                              key={cid}
+                              key={`modal-${a.id}-c${cidIdx}-${cid}`}
                               className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300"
                             >
                               {cycleNames.get(cid) || `Q${cid}`}
@@ -765,34 +828,88 @@ export default function Kpis() {
                           ))}
                         </span>
                       </label>
-                      {formActIds.includes(Number(a.id)) && (
-                        <label className="flex shrink-0 items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
-                          Marks
-                          <input
-                            type="number"
-                            min={0}
-                            step={1}
-                            value={formObjectiveMarks[Number(a.id)] ?? 0}
-                            onChange={(event) => {
-                              const parsed = Number.parseInt(event.target.value, 10);
-                              setFormObjectiveMarks((marks) => ({
-                                ...marks,
-                                [Number(a.id)]: Number.isFinite(parsed) ? Math.max(0, parsed) : 0,
-                              }));
-                            }}
-                            className="w-20 rounded-md border border-gray-300 bg-white px-2 py-1 text-sm text-gray-700 dark:border-slate-600 dark:bg-slate-800 dark:text-gray-200"
-                            aria-label={`Marks for ${a.objective}`}
-                          />
-                        </label>
-                      )}
                     </div>
                   </div>
                 ))}
               </div>
-              <p className="mt-2 text-xs text-gray-500">
-                Aggregate KPI Max Score: <strong>{formMaxScore}</strong>
-              </p>
             </div>
+
+            <div>
+              <h3 className={labelCls}>2. Select Employees *</h3>
+              {employeeScopeHint && (
+                <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">{employeeScopeHint}</p>
+              )}
+              <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+                {eligibleEmployeeHint}
+              </p>
+              <div className="max-h-56 overflow-y-auto border border-gray-200 dark:border-slate-600 rounded-md divide-y divide-gray-100 dark:divide-slate-700">
+                {filteredEmployees.length === 0 && (
+                  <p className="p-3 text-sm text-gray-400">
+                    {formActIds.length === 0
+                      ? 'Select a linked objective to see eligible employees.'
+                      : selectedSections.size === 0 ||
+                          formActIds.some((id) => !activityById.get(id)?.section_id)
+                        ? 'Selected objectives must be mapped to a section before employees can be assigned.'
+                        : 'No eligible employees are available in the selected objective section(s).'}
+                  </p>
+                )}
+                {filteredEmployees.map((e) => (
+                  <label
+                    key={e.id}
+                    className="flex items-center gap-3 px-3 py-2 hover:bg-gray-50 dark:hover:bg-slate-700/50 cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={formEmpIds.includes(Number(e.id))}
+                      onChange={() => toggleEmp(Number(e.id))}
+                      className="h-4 w-4 accent-primary-600"
+                    />
+                    <span className="text-sm font-medium text-gray-900 dark:text-gray-100 whitespace-nowrap">
+                      {e.first_name} {e.last_name}
+                    </span>
+                    <span className="text-xs text-gray-400 hidden md:inline">
+                      {(e.employee_type || '').replace(/_/g, ' ')}
+                    </span>
+                    <span className="text-xs text-gray-400 ml-auto hidden md:inline truncate max-w-[200px]">
+                      {[e.department_name, e.section_name].filter(Boolean).join(' Â· ')}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <h3 className={labelCls}>3. KPI Name *</h3>
+              <div>
+                <label className={labelCls} htmlFor="kpi-name">KPI Name *</label>
+                <input
+                  id="kpi-name"
+                  className={inputCls}
+                  value={formName}
+                  onChange={(e) => setFormName(e.target.value)}
+                  placeholder="e.g. Customer Satisfaction Score"
+                />
+              </div>
+            </div>
+
+            <div>
+              <h3 className={labelCls}>4. Aggregate Max Score *</h3>
+              <div>
+                <label className={labelCls} htmlFor="kpi-max-score">Aggregate Max Score *</label>
+                <input
+                  id="kpi-max-score"
+                  type="number"
+                  min={1}
+                  step={1}
+                  className={inputCls}
+                  value={formMaxScore}
+                  onChange={(e) => setFormMaxScore(e.target.value)}
+                  placeholder="Enter the total KPI score"
+                />
+              </div>
+            </div>
+
+            {error && <p className="text-sm text-red-600">{error}</p>}
 
             <div className="flex flex-wrap items-center gap-6">
               <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">

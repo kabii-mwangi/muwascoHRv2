@@ -33,13 +33,37 @@ final class Request
         $uri = parse_url($rawUri, PHP_URL_PATH) ?? '/';
         $uri = rtrim($uri, '/');
 
-        $scriptDir = rtrim(dirname($scriptName), '/');
-        if ($scriptDir !== '/' && $scriptDir !== '' && str_starts_with($uri, $scriptDir)) {
+        $scriptDir = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
+        if (
+            $scriptDir !== ''
+            && $scriptDir !== '.'
+            && ($uri === $scriptDir || str_starts_with($uri, $scriptDir . '/'))
+        ) {
             $uri = substr($uri, strlen($scriptDir));
         }
 
         $uri = ltrim($uri, '/');
 
         return $uri === '' ? '/' : $uri;
+    }
+
+    /**
+     * Normalize an API request to the path used by API routes.
+     *
+     * Strips both the application mount path (derived from SCRIPT_NAME) and
+     * the `/api` prefix, so root and subdirectory installs use the same routes.
+     */
+    public static function normalizeApiUri(): string
+    {
+        $path = self::normalizeUri();
+        if ($path === 'api') {
+            return '/';
+        }
+
+        if (str_starts_with($path, 'api/')) {
+            $path = substr($path, 4);
+        }
+
+        return '/' . trim($path, '/');
     }
 }

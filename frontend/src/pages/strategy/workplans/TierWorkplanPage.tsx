@@ -61,6 +61,7 @@ export default function TierWorkplanPage({
   const [form, setForm] = useState<FormState>({ open: false });
   const [cascadeParent, setCascadeParent] = useState<WorkplanObjective | null>(null);
   const [tierAddOpen, setTierAddOpen] = useState(false);
+  const [tierEditRecord, setTierEditRecord] = useState<WorkplanObjective | null>(null);
   const [traceId, setTraceId] = useState<number | null>(null);
   const [historyId, setHistoryId] = useState<number | null>(null);
 
@@ -119,7 +120,7 @@ export default function TierWorkplanPage({
 
   /** Shared post-save routine: surface the message, reload the list and
    *  re-pull the section / subsection source activities (they may change when
-   *  management cascades new work into the unit between page loads). */
+   *  management assigns new work to the section between page loads). */
   const handleSaved = (msg: string) => {
     tier.setNotice(msg);
     tier.reload();
@@ -135,9 +136,7 @@ export default function TierWorkplanPage({
   // subsection-under-subsection and is rejected by validateParentLinkage()
   // with 403. Subsection heads assign work through the Add / Edit forms
   // (responsible officer) instead, so the per-row cascade action is hidden.
-  const cascadeEnabled = view !== 'subsection';
-
-  const visibleRows = rows;
+  const cascadeEnabled = view !== 'subsection' && view !== 'department';
 
   // Pin reference data (contracts) and the create flows to the caller's own
   // department so a department head never sees a neighbour's workplan options.
@@ -181,9 +180,8 @@ export default function TierWorkplanPage({
   };
   // Source activities for section / subsection heads - fetched from the
   // dedicated sectionSources endpoint so the server handles unit-scoping,
-  // the tier filter (section sources never sit in subsections and vice versa)
-  // and the NULL-safe created-by-someone-else exclusion (no
-  // string-vs-integer strict-inequality bug).
+  // selecting section-level sources for subsection heads, and excluding work
+  // created by the current user.
   // Refreshed after saves and manual refreshes (see below) so the picker picks
   // up work cascaded into the unit without needing a full page remount.
   const [sectionSources, setSectionSources] = useState<{ id: number; objective: string }[]>([]);
@@ -207,6 +205,16 @@ export default function TierWorkplanPage({
       alive = false;
     };
   }, [view, sourcesVersion]);
+
+  // For section/subsection views, management-cascaded source (parent) activities
+  // are NOT shown directly in the table. They act as parent activities and are
+  // only available in the Add Workplan modal's "Source Activity" picker. Users
+  // create their own child activities under a source, and those children are
+  // what appear in this table.
+  const sourceIds = new Set(sectionSources.map((s) => s.id));
+  const visibleRows = rows.filter(
+    (row) => !((view === 'section' || view === 'subsection') && sourceIds.has(row.id)),
+  );
 
   if (tier.loading && !tier.list) {
     return (
@@ -251,7 +259,7 @@ export default function TierWorkplanPage({
         </div>
       )}
 
-      <WorkplanDashboard summary={tier.summary} />
+      <WorkplanDashboard summary={tier.summary} showCascadeSummary={view !== 'section'} />
 
       {tier.summary &&
         (() => {
@@ -385,7 +393,17 @@ export default function TierWorkplanPage({
         view={view}
         canCascade={canCascadeRow}
         onSaveProgress={saveProgress}
-        onEdit={(row) => setForm({ open: true, mode: 'edit', record: row })}
+        onEdit={(row) => {
+          setTierAddOpen(false);
+          // Section / subsection heads edit through the same TierAddWorkplanModal
+          // used for adding, so the edit form shows the same fields (source,
+          // objective, target date, cascade to subsection, appraisal cycles).
+          if (view === 'section' || view === 'subsection') {
+            setTierEditRecord(row);
+          } else {
+            setForm({ open: true, mode: 'edit', record: row });
+          }
+        }}
         {...(cascadeEnabled
           ? { onCascade: (row: WorkplanObjective) => setCascadeParent(row) }
           : {})}
@@ -433,6 +451,7 @@ export default function TierWorkplanPage({
         showSubsection={showSubsection}
         showIntegratedFlag={showIntegratedFlag}
         mdMode={view === 'md'}
+        departmentEditMode={view === 'department'}
         departmentId={deptId}
         cycles={cycles}
         onClose={() => setForm({ open: false })}
@@ -456,13 +475,17 @@ export default function TierWorkplanPage({
 
       {(view === 'section' || view === 'subsection') && (
         <TierAddWorkplanModal
-          isOpen={tierAddOpen}
+          isOpen={tierAddOpen || tierEditRecord !== null}
           kind={view === 'section' ? 'section' : 'subsection'}
+          record={tierEditRecord}
           sources={sectionSources}
           subsections={tier.list?.subsections ?? []}
           sectionId={tier.list?.scope.section ?? null}
           cycles={cycles}
-          onClose={() => setTierAddOpen(false)}
+          onClose={() => {
+            setTierAddOpen(false);
+            setTierEditRecord(null);
+          }}
           onSaved={handleSaved}
           onError={tier.setError}
         />
@@ -490,7 +513,7 @@ export default function TierWorkplanPage({
         objectiveId={historyId}
         onClose={() => setHistoryId(null)}
         objectiveTitle={
-          historyId !== null ? rows.find((r) => r.id === historyId)?.objective ?? null : null
+          historyId !== null ? (rows.find((r) => r.id === historyId)?.objective ?? null) : null
         }
       />
     </div>

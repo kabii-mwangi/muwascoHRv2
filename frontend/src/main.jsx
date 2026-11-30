@@ -7,9 +7,14 @@ import { ThemeProvider } from './context/ThemeContext';
 import { isPushSupported, ensureServiceWorkerRegistered } from './utils/pushNotifications';
 import './index.css';
 
+const appBaseHref = document.querySelector('base')?.getAttribute('href');
+const appBasename = appBaseHref
+  ? new URL(appBaseHref, window.location.origin).pathname.replace(/\/+$/, '') || '/'
+  : '/';
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <BrowserRouter future={{ v7_relativeSplatPath: true, v7_startTransition: true }}>
+    <BrowserRouter basename={appBasename} future={{ v7_relativeSplatPath: true, v7_startTransition: true }}>
       <ThemeProvider>
         <App />
         <Toaster position="top-right" />

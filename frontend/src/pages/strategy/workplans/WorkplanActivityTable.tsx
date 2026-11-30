@@ -139,10 +139,14 @@ function getCascadeStatus(
     }
   }
 
-  // For section view: check if section-level activities have been cascaded
+  // For section view: a section-level activity that has been cascaded down to
+  // subsections shows "Cascaded" (the children-count badge shows how many,
+  // unless hidden per tier below). One kept at section level with no subsection
+  // children shows "Local" - no cascade alarm and no cascade count, since it
+  // has not been cascaded down.
   if (view === 'section') {
     if (row.level === 'section') {
-      return children > 0 ? 'cascaded' : 'pending-cascade';
+      return children > 0 ? 'cascaded' : 'local';
     }
     if (row.level === 'subsection') {
       return 'local';
@@ -157,6 +161,19 @@ function getCascadeStatus(
   }
 
   return 'not-applicable';
+}
+
+/**
+ * Whether to render a cascade count number ("X cascaded down") for a row.
+ * On the section-head tier this is intentionally omitted: cascade to subsection
+ * is managed inside the Edit activity modal ("Keep at section level" / pick a
+ * subsection), so an activity kept at section level shows no cascade number.
+ */
+function showCascadeCount(
+  row: WorkplanObjective,
+  view: 'md' | 'department' | 'section' | 'subsection',
+): boolean {
+  return (row.children_count ?? 0) > 0 && !(view === 'section' && row.level === 'section');
 }
 
 /**
@@ -209,10 +226,9 @@ function getCascadeTooltip(
 }
 
 /**
- * The activity list shared by every tier: shows lineage badges
- * (Cascaded vs Local), responsible unit, timeline, inline progress and
- * per-row actions (edit / cascade / traceability / history / delete).
- * Cascade status is colour-coded for department/section heads.
+ * The activity list shared by every tier: shows responsible unit, timeline,
+ * inline progress and per-row actions. Cascade indicators are omitted from
+ * the section-head view, where assignments are managed through Edit.
  */
 export default function WorkplanActivityTable({
   rows,
@@ -246,7 +262,9 @@ export default function WorkplanActivityTable({
             <th className={th}>Responsible Unit</th>
             <th className={th}>Timeline</th>
             <th className={th}>Progress &amp; Status</th>
-            <th className={`${th} text-center`}>Cascade Status</th>
+            {view !== 'section' && (
+              <th className={`${th} text-center`}>Cascade Status</th>
+            )}
             <th className={`${th} text-right`}>Actions</th>
           </tr>
         </thead>
@@ -263,25 +281,31 @@ export default function WorkplanActivityTable({
                     <span className="rounded bg-gray-100 dark:bg-slate-700 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-300">
                       {levelLabel(row.level)}
                     </span>
-                    {row.parent_objective_id ? (
-                      <span
-                        title={`Cascaded from: ${
-                          row.parent_objective ?? `#${row.parent_objective_id}`
-                        }`}
-                        className="inline-flex items-center gap-1 rounded bg-indigo-50 dark:bg-indigo-900/40 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 dark:text-indigo-300"
-                      >
-                        <GitBranch className="h-3 w-3" />
-                        Cascaded
-                      </span>
-                    ) : (
-                      <span className="rounded bg-teal-50 dark:bg-teal-900/40 px-1.5 py-0.5 text-[10px] font-medium text-teal-700 dark:text-teal-300">
-                        Local
-                      </span>
-                    )}
-                    {(row.children_count ?? 0) > 0 && (
-                      <span className="rounded bg-purple-50 dark:bg-purple-900/40 px-1.5 py-0.5 text-[10px] font-medium text-purple-700 dark:text-purple-300">
-                        {row.children_count} cascaded down
-                      </span>
+                    {view !== 'section' && (
+                      <>
+                        {(row.parent_objective_id || (row.children_count ?? 0) > 0) ? (
+                          <span
+                            title={
+                              (row.children_count ?? 0) > 0
+                                ? `Cascaded to ${row.children_count} subsection(s)`
+                                : `Cascaded from: ${row.parent_objective ?? `#${row.parent_objective_id}`}`
+                            }
+                            className="inline-flex items-center gap-1 rounded bg-indigo-50 dark:bg-indigo-900/40 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 dark:text-indigo-300"
+                          >
+                            <GitBranch className="h-3 w-3" />
+                            Cascaded
+                          </span>
+                        ) : (
+                          <span className="rounded bg-teal-50 dark:bg-teal-900/40 px-1.5 py-0.5 text-[10px] font-medium text-teal-700 dark:text-teal-300">
+                            Local
+                          </span>
+                        )}
+                        {showCascadeCount(row, view) && (
+                          <span className="rounded bg-purple-50 dark:bg-purple-900/40 px-1.5 py-0.5 text-[10px] font-medium text-purple-700 dark:text-purple-300">
+                            {row.children_count} cascaded down
+                          </span>
+                        )}
+                      </>
                     )}
                     {row.contract_name && (
                       <span className="text-[11px] text-gray-400 dark:text-gray-500 truncate max-w-[180px]">
@@ -331,26 +355,38 @@ export default function WorkplanActivityTable({
                 <td className={td}>
                   <ProgressControl row={row} canManage={canManage} onSave={onSaveProgress} />
                 </td>
-                <td className={`${td} text-center`}>
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium border ${getCascadeColor(
-                      getCascadeStatus(row, view),
-                    )}`}
-                    title={getCascadeTooltip(getCascadeStatus(row, view), row)}
-                  >
-                    {getCascadeIcon(getCascadeStatus(row, view))}
-                    {getCascadeStatus(row, view) === 'cascaded' &&
-                      (row.children_count ?? 0) > 0 && (
-                        <span className="ml-1">{row.children_count ?? 0}</span>
-                      )}
-                    <span className="capitalize">
-                      {getCascadeStatus(row, view).replace('-', ' ')}
+                {view !== 'section' && (
+                  <td className={`${td} text-center`}>
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium border ${getCascadeColor(
+                        getCascadeStatus(row, view),
+                      )}`}
+                      title={getCascadeTooltip(getCascadeStatus(row, view), row)}
+                    >
+                      {getCascadeIcon(getCascadeStatus(row, view))}
+                      {getCascadeStatus(row, view) === 'cascaded' &&
+                        showCascadeCount(row, view) && (
+                          <span className="ml-1">{row.children_count ?? 0}</span>
+                        )}
+                      <span className="capitalize">
+                        {getCascadeStatus(row, view).replace('-', ' ')}
+                      </span>
                     </span>
-                  </span>
-                </td>
+                  </td>
+                )}
                 <td className={`${td} text-right whitespace-nowrap`}>
                   <div className="inline-flex items-center gap-1">
-                    {onCascade && canManage && (!canCascade || canCascade(row)) && (
+                    {/* The per-row Cascade button is omitted on the section /
+                      * subsection tiers because cascade-to-subsection is handled
+                      * inside the Edit activity modal ("Cascade to Subsection" /
+                      * "Keep at section level"). Keep it for department / MD
+                      * tiers where the cascade dialog is the cascade path. */}
+                    {view !== 'department' &&
+                      view !== 'section' &&
+                      view !== 'subsection' &&
+                      onCascade &&
+                      canManage &&
+                      ((!canCascade) || canCascade(row)) && (
                       <button
                         onClick={() => onCascade(row)}
                         title="Cascade downward"

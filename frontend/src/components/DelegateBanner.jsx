@@ -33,7 +33,7 @@ const DelegateBanner = () => {
   if (delegations.length === 0) return null;
 
   return (
-    <div className="lg:pl-64" role="status" aria-live="polite">
+    <div role="status" aria-live="polite">
       {delegations.map((delegation) => (
         <div
           key={delegation.id}

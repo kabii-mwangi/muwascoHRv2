@@ -29,6 +29,10 @@
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
+    # Vite writes fingerprinted assets to backend/public/assets, while this
+    # root entry point also supports installations under a URL subdirectory.
+    RewriteRule ^assets/(.*)$ backend/public/assets/$1 [L]
+
     # API Routes (handle subdirectory installation)
     RewriteRule ^(hrdemo/)?api/(.*)$ api.php [QSA,L,E=API_ROUTE:1]
     

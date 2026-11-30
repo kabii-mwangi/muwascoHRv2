@@ -1364,10 +1364,10 @@ class WorkplanController extends BaseController
      *
      * Unlike the general list endpoint + client-side filter, this is filtered
      * server-side so that:
-     *  - a section head only sees section-level activities cascaded to their
-     *    OWN section by their department head (never neighbour departments),
-     *  - a subsection head only sees subsection-level activities cascaded to
-     *    their OWN subsection by their section head,
+     *  - a section head only sees section-level activities assigned to their
+     *    OWN section (never neighbour departments),
+     *  - a subsection head sees section-level activities assigned to the
+     *    subsection's parent section,
      *  - the caller's own locally-created activities are excluded so only the
      *    management-cascaded sources remain.
      *
@@ -1375,11 +1375,9 @@ class WorkplanController extends BaseController
      * the string-vs-integer strict-inequality pitfall that the client-side
      * filter suffered from.
      *
-     * The parent link is NOT required: department / section heads often assign
-     * work straight down (parent_objective_id NULL) and that work must still
-     * be offered as a source. Rows already sitting in a subsection are never
-     * sources for a section head (and vice versa) — the picker only offers
-     * work AT the caller's own tier.
+     * Parent links are optional: management may assign work directly to a
+     * section. Subsection sources are those section-level rows, not rows
+     * already assigned to another subsection.
      */
     public function sectionSourcesAction(): void
     {
@@ -1396,9 +1394,9 @@ class WorkplanController extends BaseController
         try {
             $userId = $this->getUserId() ?: 0;
 
-            // Role-aware unit scope (same logic as listAction's viewScope)
-            // guarantees the section/subsection head never sees other units.
-            [$scopeWhere, $scopeParams] = $this->workplans->viewScope($scope, $view);
+            // Subsection heads select sources from their parent section; their
+            // workplan list itself remains limited to their own subsection.
+            [$scopeWhere, $scopeParams] = $this->workplans->sourceActivityScope($scope, $view);
 
             $where  = $scopeWhere . ' AND w.soft_deleted = 0';
             $params = $scopeParams;
@@ -1412,10 +1410,9 @@ class WorkplanController extends BaseController
             $params[] = $userId;
             $types   .= 'i';
 
-            // Tier filter: a section head breaks SECTION-level work down, so a
-            // row already sitting in a subsection is not a source here; the
-            // subsection picker conversely only offers work in subsections.
-            if ($view === 'section') {
+            // Both head tiers break down section-level work. Subsection heads
+            // use activities mapped to their parent section as their sources.
+            if ($view === 'section' || $scope['is_sub_section_head']) {
                 $where .= ' AND w.subsection_id IS NULL';
             } else {
                 $where .= ' AND w.subsection_id IS NOT NULL';

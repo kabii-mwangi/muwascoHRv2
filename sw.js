@@ -7,11 +7,11 @@
  * domain root and under /hrdemo sub-path hosting).
  */
 
-self.addEventListener('install', () => {
+self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
-self.addEventListener('activate', (event) => {
+self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
@@ -24,26 +24,26 @@ self.addEventListener('activate', (event) => {
  *   "data":  { "url": "/attendance" }
  * }
  */
-self.addEventListener('push', (event) => {
+self.addEventListener("push", (event) => {
   let data = {};
   try {
     data = event.data ? event.data.json() : {};
   } catch (_) {
-    data = { title: 'Notification', body: event.data ? event.data.text() : '' };
+    data = { title: "Notification", body: event.data ? event.data.text() : "" };
   }
 
-  const iconUrl = new URL('favicon.ico', self.registration.scope).href;
+  const iconUrl = new URL("favicon.ico", self.registration.scope).href;
 
   event.waitUntil(
-    self.registration.showNotification(data.title || 'MUWASCO HR', {
-      body: data.body || '',
+    self.registration.showNotification(data.title || "MUWASCO HR", {
+      body: data.body || "",
       tag: data.tag, // replaces older same-day reminders instead of stacking
       icon: iconUrl,
       badge: iconUrl,
       vibrate: [200, 100, 200],
       requireInteraction: false,
-      data: { url: (data.data && data.data.url) || 'attendance' },
-    })
+      data: { url: (data.data && data.data.url) || "attendance" },
+    }),
   );
 });
 
@@ -52,30 +52,30 @@ self.addEventListener('push', (event) => {
  * it to the Attendance page) or opens one. URL is resolved relative to
  * the SW scope so /hrdemo hosting keeps working.
  */
-self.addEventListener('notificationclick', (event) => {
+self.addEventListener("notificationclick", (event) => {
   event.notification.close();
 
   const targetUrl = new URL(
-    (event.notification.data && event.notification.data.url) || 'attendance',
-    self.registration.scope
+    (event.notification.data && event.notification.data.url) || "attendance",
+    self.registration.scope,
   ).href;
 
   event.waitUntil(
     (async () => {
       const windowClients = await self.clients.matchAll({
-        type: 'window',
+        type: "window",
         includeUncontrolled: true,
       });
 
       // Prefer a window already inside the app scope.
       const appWindow = windowClients.find((client) =>
-        client.url.startsWith(self.registration.scope)
+        client.url.startsWith(self.registration.scope),
       );
 
       if (appWindow) {
         await appWindow.focus();
         try {
-          if ('navigate' in appWindow && appWindow.url !== targetUrl) {
+          if ("navigate" in appWindow && appWindow.url !== targetUrl) {
             await appWindow.navigate(targetUrl);
           }
         } catch (_) {
@@ -86,6 +86,6 @@ self.addEventListener('notificationclick', (event) => {
       }
 
       return self.clients.openWindow(targetUrl);
-    })()
+    })(),
   );
 });

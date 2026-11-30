@@ -14,15 +14,15 @@ Phase 5 executed on the **custom flat PHP framework** (documented in
 `ARCHITECTURE_AUDIT.md` §1 — no Laravel at runtime). Laravel-shaped concepts from
 the phase mandate were mapped onto the codebase's own conventions:
 
-| Mandate concept | Implemented as |
-|---|---|
-| Domain Actions | Service classes (`App\Services\…`), thin controllers delegate |
-| Form Requests | `App\Validators\*` + enum whitelists matched to schema ENUMs (shape), business checks in services |
+| Mandate concept                         | Implemented as                                                                                                                                      |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Domain Actions                          | Service classes (`App\Services\…`), thin controllers delegate                                                                                       |
+| Form Requests                           | `App\Validators\*` + enum whitelists matched to schema ENUMs (shape), business checks in services                                                   |
 | Policies / resource-level authorization | Route permission metadata + `AuthorizationService` + per-record scope checks (`isAuthorisedApprover`, `canViewProfile`, minutes `canManageMinutes`) |
-| Domain Exceptions | `App\Services\Attendance\*Exception`, `App\Services\Leave\*Exception` → mapped to 409/422/400 envelopes |
-| Events / Listeners | Post-commit side effects + cron (`backend/cron/`) — unchanged pattern, documented |
-| Queues | `NotificationRouter` channel pipeline + `notification_logs` idempotency — unchanged |
-| Scheduler | Windows Task Scheduler → `backend/cron/*` (idempotent scripts) |
+| Domain Exceptions                       | `App\Services\Attendance\*Exception`, `App\Services\Leave\*Exception` → mapped to 409/422/400 envelopes                                             |
+| Events / Listeners                      | Post-commit side effects + cron (`backend/cron/`) — unchanged pattern, documented                                                                   |
+| Queues                                  | `NotificationRouter` channel pipeline + `notification_logs` idempotency — unchanged                                                                 |
+| Scheduler                               | Windows Task Scheduler → `backend/cron/*` (idempotent scripts)                                                                                      |
 
 **Delivered:** attendance clock domain extracted to services (5 duplicated
 auto-close implementations → 1); dashboard GET de-mutated; leave workflow state
@@ -42,27 +42,27 @@ Services\Authorization` namespace move (cosmetic, tracked in `BACKEND_CONVENTION
 
 ## 1. Findings register (final state)
 
-| ID | Severity | Finding | Resolution |
-|---|---|---|---|
-| P5-1 | CRITICAL | Clock-in/out business logic (geo-fence, office resolution, late calc, transaction, idempotent retry, audit) inline in 1,074-line `AttendanceController` | **FIXED** — `Services/Attendance/AttendanceClockService`; controller is now a thin HTTP mapper |
-| P5-2 | CRITICAL | Missed clock-out logic duplicated in 5 places incl. a mutating GET (`DashboardController::autoClockOutPreviousDays`) | **FIXED** — single `Services/Attendance/AttendanceCloseService`; dashboard is read-only; cron + lazy reconcile + ops endpoint all delegate |
-| P5-3 | CRITICAL | Stale `AttendanceService`/`AttendanceValidator`/`Models\Attendance` targeted a non-existent schema (`date`, `clock_in_time`) — booby traps | **RETIRED** — deleted after zero-caller verification; `byEmployeeAction` re-wired to `AttendanceRepository` |
-| P5-4 | CRITICAL | HR/super-admin bypass could re-approve an already-approved leave → **double balance deduction** | **FIXED** — `LeaveWorkflowRules::assertCanDecide` guard; `code=INVALID_TRANSITION`, HTTP 409 |
-| P5-5 | CRITICAL | `LeaveRosterController` write path: raw SQL, no month validation, no audit, private FY fallback | **FIXED** — `Services/Leave/LeaveRosterService` (upsert, July→June month validation → 422 `INVALID_ROSTER_MONTH`, year mapping, audit); FY via central resolver |
-| P5-6 | CRITICAL | Exception messages leaked to API clients (`'Database error: ' . $e->getMessage()` — 5 sites) | **FIXED** — safe messages + `\logger()->error(...)` with full context server-side |
-| P5-7 | HIGH | LeaveController holds ~400 ln inline SQL (index, delegates, balances) | **PARTIALLY FIXED** — decision endpoints hardened + 409 contract mapped; read-SQL extraction deferred (tracked debt) |
-| P5-8 | HIGH | Financial-year resolution duplicated ≥4 places | **FIXED** — `FinancialYearService::resolveCurrentFinancialYearId()` + `yearIdForDate()`; `LeaveProfileService` and the roster now delegate |
-| P5-9 | HIGH | Hardcoded leave allocation rules (`FinancialYearService::getLeaveRules()`) and `getAnnualLeaveTypeId()` fallback `: 1` | **OPEN** — documented; moving allocation rules to config is a business-data task (tracked debt) |
-| P5-10 | HIGH | Meeting: self-invite vulnerability — `updateInvitationResponse` INSERTed an `hr_invited` row for any non-invited RSVP caller; unvalidated `attendance_status`/`status` inputs | **FIXED** — invitation-existence check in RSVP (self-invite blocked); `MeetingRules` whitelists lifecycle + attendance statuses (422) |
-| P5-11 | HIGH | Leave email templates exist with no send-site; approvals complete silently | **VERIFIED/OPEN** — see §5.2; needs a business decision on recipients before wiring |
-| P5-12 | MED | Mixed response emission (`$this->json` legacy shapes vs `ApiResponse` envelope) | **CONTAINED** — preserved verbatim where the SPA consumes non-envelope keys (clock 403 `OUTSIDE_RADIUS` payload); documented |
-| P5-13 | MED | No audit on leave decisions | **VERIFIED** — controller-level audits already exist (approve/reject/invalidate/cancel); roster writes now audited in the service |
-| P5-14 | MED | Fat controllers from Phase-3 Wave 4b | **PARTIALLY FIXED** — Attendance + Dashboard mutation removed; rest deferred (tracked) |
-| P5-15 | MED | Authorization engine in `Helpers` | **DEFERRED** — namespace move is cosmetic; tracked in conventions §8 |
-| P5-16 | MED | Test gaps for critical workflows | **FIXED (unit layer)** — 36 new tests across attendance rules, close-service idempotency, leave state machine, roster calendar, meeting rules; feature/HTTP layer documented in §7 |
-| P5-17 | LOW | `Auth::getInstance()` inside services; envelope-shaped service returns | **OPEN (accepted)** — consistent with the framework's established style |
-| P5-18 | LOW | Rate limits: login brute-force protected; clock endpoints unthrottled | **OPEN (accepted)** — auth + geo-fence + idempotency make abuse low-value |
-| P5-19 | LOW | Latent dead routes (`store/show/update/destroy` → non-existent controller actions = 500s) | **FIXED** — removed from `api.php` with explanatory comment |
+| ID    | Severity | Finding                                                                                                                                                                       | Resolution                                                                                                                                                                         |
+| ----- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P5-1  | CRITICAL | Clock-in/out business logic (geo-fence, office resolution, late calc, transaction, idempotent retry, audit) inline in 1,074-line `AttendanceController`                       | **FIXED** — `Services/Attendance/AttendanceClockService`; controller is now a thin HTTP mapper                                                                                     |
+| P5-2  | CRITICAL | Missed clock-out logic duplicated in 5 places incl. a mutating GET (`DashboardController::autoClockOutPreviousDays`)                                                          | **FIXED** — single `Services/Attendance/AttendanceCloseService`; dashboard is read-only; cron + lazy reconcile + ops endpoint all delegate                                         |
+| P5-3  | CRITICAL | Stale `AttendanceService`/`AttendanceValidator`/`Models\Attendance` targeted a non-existent schema (`date`, `clock_in_time`) — booby traps                                    | **RETIRED** — deleted after zero-caller verification; `byEmployeeAction` re-wired to `AttendanceRepository`                                                                        |
+| P5-4  | CRITICAL | HR/super-admin bypass could re-approve an already-approved leave → **double balance deduction**                                                                               | **FIXED** — `LeaveWorkflowRules::assertCanDecide` guard; `code=INVALID_TRANSITION`, HTTP 409                                                                                       |
+| P5-5  | CRITICAL | `LeaveRosterController` write path: raw SQL, no month validation, no audit, private FY fallback                                                                               | **FIXED** — `Services/Leave/LeaveRosterService` (upsert, July→June month validation → 422 `INVALID_ROSTER_MONTH`, year mapping, audit); FY via central resolver                    |
+| P5-6  | CRITICAL | Exception messages leaked to API clients (`'Database error: ' . $e->getMessage()` — 5 sites)                                                                                  | **FIXED** — safe messages + `\logger()->error(...)` with full context server-side                                                                                                  |
+| P5-7  | HIGH     | LeaveController holds ~400 ln inline SQL (index, delegates, balances)                                                                                                         | **PARTIALLY FIXED** — decision endpoints hardened + 409 contract mapped; read-SQL extraction deferred (tracked debt)                                                               |
+| P5-8  | HIGH     | Financial-year resolution duplicated ≥4 places                                                                                                                                | **FIXED** — `FinancialYearService::resolveCurrentFinancialYearId()` + `yearIdForDate()`; `LeaveProfileService` and the roster now delegate                                         |
+| P5-9  | HIGH     | Hardcoded leave allocation rules (`FinancialYearService::getLeaveRules()`) and `getAnnualLeaveTypeId()` fallback `: 1`                                                        | **OPEN** — documented; moving allocation rules to config is a business-data task (tracked debt)                                                                                    |
+| P5-10 | HIGH     | Meeting: self-invite vulnerability — `updateInvitationResponse` INSERTed an `hr_invited` row for any non-invited RSVP caller; unvalidated `attendance_status`/`status` inputs | **FIXED** — invitation-existence check in RSVP (self-invite blocked); `MeetingRules` whitelists lifecycle + attendance statuses (422)                                              |
+| P5-11 | HIGH     | Leave email templates exist with no send-site; approvals complete silently                                                                                                    | **VERIFIED/OPEN** — see §5.2; needs a business decision on recipients before wiring                                                                                                |
+| P5-12 | MED      | Mixed response emission (`$this->json` legacy shapes vs `ApiResponse` envelope)                                                                                               | **CONTAINED** — preserved verbatim where the SPA consumes non-envelope keys (clock 403 `OUTSIDE_RADIUS` payload); documented                                                       |
+| P5-13 | MED      | No audit on leave decisions                                                                                                                                                   | **VERIFIED** — controller-level audits already exist (approve/reject/invalidate/cancel); roster writes now audited in the service                                                  |
+| P5-14 | MED      | Fat controllers from Phase-3 Wave 4b                                                                                                                                          | **PARTIALLY FIXED** — Attendance + Dashboard mutation removed; rest deferred (tracked)                                                                                             |
+| P5-15 | MED      | Authorization engine in `Helpers`                                                                                                                                             | **DEFERRED** — namespace move is cosmetic; tracked in conventions §8                                                                                                               |
+| P5-16 | MED      | Test gaps for critical workflows                                                                                                                                              | **FIXED (unit layer)** — 36 new tests across attendance rules, close-service idempotency, leave state machine, roster calendar, meeting rules; feature/HTTP layer documented in §7 |
+| P5-17 | LOW      | `Auth::getInstance()` inside services; envelope-shaped service returns                                                                                                        | **OPEN (accepted)** — consistent with the framework's established style                                                                                                            |
+| P5-18 | LOW      | Rate limits: login brute-force protected; clock endpoints unthrottled                                                                                                         | **OPEN (accepted)** — auth + geo-fence + idempotency make abuse low-value                                                                                                          |
+| P5-19 | LOW      | Latent dead routes (`store/show/update/destroy` → non-existent controller actions = 500s)                                                                                     | **FIXED** — removed from `api.php` with explanatory comment                                                                                                                        |
 
 ---
 
@@ -123,6 +123,7 @@ P5-4). Violations return **409 `INVALID_TRANSITION`** (previously a misleading
 ## 4. Leave roster (§7) — planning only
 
 `Services/Leave/LeaveRosterService` owns roster writes. Guarantees:
+
 - scheduling NEVER deducts balances, NEVER creates applications, NEVER marks absence;
 - planned months must be the July→June calendar months (422 `INVALID_ROSTER_MONTH`);
 - `scheduled_year` is derived from the FY start + July/January split;
@@ -133,6 +134,7 @@ P5-4). Violations return **409 `INVALID_TRANSITION`** (previously a misleading
 ## 5. Attendance (§9–§13) and meetings (§14–§16)
 
 ### 5.1 Attendance
+
 - `AttendanceClockService`: server-authoritative clock in/out — session
   identity only, GPS accuracy cap, Haversine geofence (403 `OUTSIDE_RADIUS`
   with distance/allowed_radius), duplicate clock-in answered idempotently
@@ -148,6 +150,7 @@ P5-4). Violations return **409 `INVALID_TRANSITION`** (previously a misleading
   dashboard-card lazy reconcile. `DashboardController` GET no longer mutates.
 
 ### 5.2 Notifications (§25) — verified
+
 The push/SMS reminder pipeline (`NotificationRouter` +
 `AttendanceReminderEligibilityService` + `notification_logs` UNIQUE idempotency)
 already satisfied the mandate. **Open item:** the leave email templates under
@@ -156,8 +159,9 @@ Wiring them requires a recipient decision (applicant only? next approver?
 delegate?) — deliberately not guessed.
 
 ### 5.3 Meetings
+
 - `MeetingRules` (unit-tested): lifecycle `scheduled → ongoing → completed /
-  cancelled`; RSVP open only for `scheduled|ongoing`; `attendance_status`
+cancelled`; RSVP open only for `scheduled|ongoing`; `attendance_status`
   whitelist `present|absent|excused|not_marked` (matches migration 017 ENUM).
 - **Security fix (§15):** RSVP no longer self-invites — `confirmAttendance` /
   `declineAttendance` require an existing invitation row (previously the
@@ -172,7 +176,7 @@ delegate?) — deliberately not guessed.
 - Transactions remain inside services only (leave approval/deduction,
   minutes persistence, clock-in insert). No new transaction wraps simple reads.
 - Idempotency: clock-in (pre-check + unique key), auto-close (`WHERE clock_out
-  IS NULL`), reminders (`notification_logs` UNIQUE), roster upsert, duplicate
+IS NULL`), reminders (`notification_logs` UNIQUE), roster upsert, duplicate
   leave decisions (now blocked, not double-applied).
 - Audit: leave decisions + roster writes + attendance clock events + batch
   closes are recorded with actor/target/metadata. Audit failures never break
@@ -203,23 +207,23 @@ delegate?) — deliberately not guessed.
 
 ## 8. Definition of done — status
 
-| Criterion | Status |
-|---|---|
-| Major domains have clear boundaries | ✅ attendance / leave / roster / meetings / FY |
-| Fat controllers addressed where necessary | ✅ Attendance, Dashboard mutation, roster writes (rest tracked) |
-| Business rules enforced by the domain layer | ✅ services + rules classes |
-| Leave workflow centralized + roster separate | ✅ |
-| Financial-year logic centralized | ✅ |
-| Attendance authoritative; duplication prevented | ✅ (5 copies → 1) |
-| Missed clock-out safe + idempotent | ✅ |
-| Meeting workflows consistent; access authorized; minutes visibility per rule | ✅ (self-invite fixed) |
-| Write endpoints validated | ✅ (new whitelists + guards; pre-existing validators untouched) |
-| Critical workflows transactional | ✅ (verified/kept) |
-| Idempotency risks addressed | ✅ (incl. the double-deduction bug) |
-| Notifications centralized; audit consistent; errors standardized; no internal leakage | ✅ (leave-email send site open, documented) |
-| IDOR reviewed | ✅ (meeting self-invite fixed; RSVP derives identity from session; minutes rule enforced) |
-| Critical workflows tested; existing functionality working; CI passing | ✅ 158 green |
-| Backend documentation updated | ✅ this report + conventions/module docs |
+| Criterion                                                                             | Status                                                                                    |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Major domains have clear boundaries                                                   | ✅ attendance / leave / roster / meetings / FY                                            |
+| Fat controllers addressed where necessary                                             | ✅ Attendance, Dashboard mutation, roster writes (rest tracked)                           |
+| Business rules enforced by the domain layer                                           | ✅ services + rules classes                                                               |
+| Leave workflow centralized + roster separate                                          | ✅                                                                                        |
+| Financial-year logic centralized                                                      | ✅                                                                                        |
+| Attendance authoritative; duplication prevented                                       | ✅ (5 copies → 1)                                                                         |
+| Missed clock-out safe + idempotent                                                    | ✅                                                                                        |
+| Meeting workflows consistent; access authorized; minutes visibility per rule          | ✅ (self-invite fixed)                                                                    |
+| Write endpoints validated                                                             | ✅ (new whitelists + guards; pre-existing validators untouched)                           |
+| Critical workflows transactional                                                      | ✅ (verified/kept)                                                                        |
+| Idempotency risks addressed                                                           | ✅ (incl. the double-deduction bug)                                                       |
+| Notifications centralized; audit consistent; errors standardized; no internal leakage | ✅ (leave-email send site open, documented)                                               |
+| IDOR reviewed                                                                         | ✅ (meeting self-invite fixed; RSVP derives identity from session; minutes rule enforced) |
+| Critical workflows tested; existing functionality working; CI passing                 | ✅ 158 green                                                                              |
+| Backend documentation updated                                                         | ✅ this report + conventions/module docs                                                  |
 
 ## 9. Dead code removed (zero references verified first)
 

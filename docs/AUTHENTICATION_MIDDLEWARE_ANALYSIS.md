@@ -5,9 +5,11 @@
 The application contains three authentication/authorization-related middlewares, each serving a distinct purpose:
 
 ### 1. `AuthenticationMiddleware.php` (Modern OOP Style)
+
 **Purpose:** Gatekeeper for authenticated routes in the new API architecture.
 
 **Characteristics:**
+
 - Extends `BaseMiddleware` using the pipeline pattern (`handle(callable $next)`)
 - Used in the Laravel-style middleware stack
 - Checks `Auth::getInstance()->check()` for session/JWT authentication
@@ -15,13 +17,16 @@ The application contains three authentication/authorization-related middlewares,
 - Updates last activity timestamp
 
 **When Used:**
+
 - New API routes via `api.php`
 - Modern controller actions that use dependency injection
 
 ### 2. `AuthMiddleware.php` (Legacy Static Style)
+
 **Purpose:** Application-wide authentication and role/permission enforcement.
 
 **Characteristics:**
+
 - Static methods (`requireAuth()`, `requireRole()`, `requirePermission()`)
 - Procedural style, called directly in page scripts
 - Handles JWT auto-login by converting JWT to session
@@ -29,20 +34,24 @@ The application contains three authentication/authorization-related middlewares,
 - Supports both web and API request detection
 
 **When Used:**
+
 - Legacy PHP pages (`leave_management.php`, etc.)
 - Pages that need quick role/permission checks without full middleware pipeline
 - Situations where middleware chaining is not available
 
 ### 3. `AuthorizationMiddleware.php` (Modern OOP Style)
+
 **Purpose:** Permission-based authorization after authentication.
 
 **Characteristics:**
+
 - Extends `BaseMiddleware`
 - Reads `permission_resource` and `permission_action` from request
 - Delegates to `AuthorizationService::hasPermission()`
 - Returns 403 Forbidden if user lacks required permission
 
 **When Used:**
+
 - Routes requiring specific resource permissions
 - Fine-grained access control beyond simple authentication
 
@@ -115,7 +124,9 @@ The application contains three authentication/authorization-related middlewares,
 ## SecurityMiddleware.php Enhancement Plan
 
 ### Current Implementation
+
 `backend/app/Middleware/SecurityMiddleware.php` currently provides:
+
 - Security headers
 - Input sanitization
 - CSRF protection
@@ -126,6 +137,7 @@ The application contains three authentication/authorization-related middlewares,
 ### Proposed Enhancements
 
 #### 1. Add Request Logging
+
 ```php
 public static function logSecurityEvent(string $event, array $context = []): void
 {
@@ -143,67 +155,70 @@ public static function logSecurityEvent(string $event, array $context = []): voi
 ```
 
 #### 2. Add Authentication Attempt Tracking
+
 ```php
 public static function checkAuthAttemptLimit(string $identifier, int $maxAttempts = 5, int $windowSeconds = 300): bool
 {
     $key = 'auth_attempts_' . md5($identifier);
-    
+
     if (!isset($_SESSION[$key])) {
         $_SESSION[$key] = ['count' => 0, 'first_attempt' => time()];
     }
-    
+
     $data = $_SESSION[$key];
-    
+
     // Reset if window expired
     if (time() - $data['first_attempt'] > $windowSeconds) {
         $_SESSION[$key] = ['count' => 0, 'first_attempt' => time()];
         return true;
     }
-    
+
     if ($data['count'] >= $maxAttempts) {
         self::logSecurityEvent('auth_attempt_limit_exceeded', ['identifier' => $identifier]);
         return false;
     }
-    
+
     $_SESSION[$key]['count']++;
     return true;
 }
 ```
 
 #### 3. Add Suspicious Activity Detection
+
 ```php
 public static function detectSuspiciousActivity(): ?array
 {
     $flags = [];
-    
+
     // Check for SQL injection attempts
     $input = file_get_contents('php://input');
     if (preg_match('/(union|select|insert|delete|update|drop|script|javascript)/i', $input)) {
         $flags[] = 'potential_injection';
     }
-    
+
     // Check for path traversal
     $uri = $_SERVER['REQUEST_URI'] ?? '';
     if (preg_match('/(\.\.\/|\.\.\\)/', $uri)) {
         $flags[] = 'path_traversal';
     }
-    
+
     // Check for unusual request patterns
     $userAgent = $_SERVER['HTTP_USER_AGENT'] ?? '';
     if (empty($userAgent) || preg_match('/(bot|crawler|scanner)/i', $userAgent)) {
         $flags[] = 'suspicious_user_agent';
     }
-    
+
     if (!empty($flags)) {
         self::logSecurityEvent('suspicious_activity', ['flags' => $flags]);
         return $flags;
     }
-    
+
     return null;
 }
 ```
 
 #### 4. Add Content Security Policy Nonce Support
+
 ```php
 private static function generateNonce(): string
 {
@@ -228,6 +243,7 @@ public static function applySecurityHeaders(): void
 ```
 
 #### 5. Add Session Security Enhancements
+
 ```php
 public static function enforceSessionSecurity(): void
 {
@@ -239,13 +255,13 @@ public static function enforceSessionSecurity(): void
         session_regenerate_id(true);
         $_SESSION['last_regeneration'] = time();
     }
-    
+
     // Bind session to IP address (optional, may break mobile users)
     if (isset($_SESSION['ip_address']) && $_SESSION['ip_address'] !== ($_SERVER['REMOTE_ADDR'] ?? '')) {
         session_destroy();
         exit('Session expired due to IP change');
     }
-    
+
     // Bind session to User-Agent
     if (isset($_SESSION['user_agent']) && $_SESSION['user_agent'] !== ($_SERVER['HTTP_USER_AGENT'] ?? '')) {
         session_destroy();
@@ -255,13 +271,14 @@ public static function enforceSessionSecurity(): void
 ```
 
 #### 6. Add Security Headers Validation
+
 ```php
 public static function validateSecurityHeaders(): void
 {
     // Ensure sensitive endpoints have proper cache control
     $sensitivePatterns = ['/api/auth', '/api/employees', '/api/leave'];
     $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
-    
+
     foreach ($sensitivePatterns as $pattern) {
         if (str_starts_with($path, $pattern)) {
             header('Cache-Control: no-store, no-cache, must-revalidate, proxy-revalidate');
@@ -343,16 +360,16 @@ public static function validateSecurityHeaders(): void
 
 ## Implementation Priority
 
-| Enhancement | Priority | Effort | Impact |
-|-------------|----------|--------|--------|
-| Auth attempt logging | High | Low | High |
-| Rate limiting on auth endpoints | High | Medium | High |
-| JWT revocation | High | High | Medium |
-| Consolidate middleware | Medium | Medium | Medium |
-| Security event monitoring | Medium | High | Medium |
-| CORS validation | Medium | Low | Medium |
-| Request ID tracking | Low | Low | Low |
-| WAF integration | Low | High | High |
+| Enhancement                     | Priority | Effort | Impact |
+| ------------------------------- | -------- | ------ | ------ |
+| Auth attempt logging            | High     | Low    | High   |
+| Rate limiting on auth endpoints | High     | Medium | High   |
+| JWT revocation                  | High     | High   | Medium |
+| Consolidate middleware          | Medium   | Medium | Medium |
+| Security event monitoring       | Medium   | High   | Medium |
+| CORS validation                 | Medium   | Low    | Medium |
+| Request ID tracking             | Low      | Low    | Low    |
+| WAF integration                 | Low      | High   | High   |
 
 ## Conclusion
 
@@ -370,13 +387,13 @@ The proposed enhancements to `SecurityMiddleware.php` should be implemented incr
 
 The consolidation described above has been IMPLEMENTED. Final state:
 
-| Middleware | Classification | Detail |
-|------------|----------------|--------|
-| `AuthenticationMiddleware` | **ACTIVE** | Upgraded into the single global authentication gate. Wired once in `api.php` (`SecurityMiddleware::run()` + `AuthenticationMiddleware::process()`). Enforces the public-route allowlist, session/JWT authentication and DB account-status revalidation. |
-| `SecurityMiddleware` | **ACTIVE** | `run()` invoked from `api.php` for headers/trusted-proxy/session-timeout; `protectAgainstBruteForce()` is now a file-backed (flock-atomic) limiter keyed by IP + account identifier. |
-| `BaseMiddleware` | ACTIVE (fixed) | The broken `App\Middleware\Contracts\MiddlewareInterface` import (interface does not exist) was repaired to the real `App\Middleware\MiddlewareInterface`. |
-| `AuthMiddleware` | LEGACY | Never referenced. Retained for legacy PHP pages; removal candidate once no page includes it. Do not extend. |
-| `AuthorizationMiddleware` | LEGACY | Never referenced; client-supplied `permission_resource` parameters are an anti-pattern. Authorization lives in controllers via `requirePermission()`. Removal candidate. |
-| Laravel scaffold (`backend/bootstrap/app.php`, `backend/routes/routes/api.php`, `jwt.auth` alias) | LEGACY | Not the running router. The active router is the root `api.php`. Documented for eventual removal. |
+| Middleware                                                                                        | Classification | Detail                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AuthenticationMiddleware`                                                                        | **ACTIVE**     | Upgraded into the single global authentication gate. Wired once in `api.php` (`SecurityMiddleware::run()` + `AuthenticationMiddleware::process()`). Enforces the public-route allowlist, session/JWT authentication and DB account-status revalidation. |
+| `SecurityMiddleware`                                                                              | **ACTIVE**     | `run()` invoked from `api.php` for headers/trusted-proxy/session-timeout; `protectAgainstBruteForce()` is now a file-backed (flock-atomic) limiter keyed by IP + account identifier.                                                                    |
+| `BaseMiddleware`                                                                                  | ACTIVE (fixed) | The broken `App\Middleware\Contracts\MiddlewareInterface` import (interface does not exist) was repaired to the real `App\Middleware\MiddlewareInterface`.                                                                                              |
+| `AuthMiddleware`                                                                                  | LEGACY         | Never referenced. Retained for legacy PHP pages; removal candidate once no page includes it. Do not extend.                                                                                                                                             |
+| `AuthorizationMiddleware`                                                                         | LEGACY         | Never referenced; client-supplied `permission_resource` parameters are an anti-pattern. Authorization lives in controllers via `requirePermission()`. Removal candidate.                                                                                |
+| Laravel scaffold (`backend/bootstrap/app.php`, `backend/routes/routes/api.php`, `jwt.auth` alias) | LEGACY         | Not the running router. The active router is the root `api.php`. Documented for eventual removal.                                                                                                                                                       |
 
 The authoritative request flow is documented in `docs/AUTHENTICATION.md`.

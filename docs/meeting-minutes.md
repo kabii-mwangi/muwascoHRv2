@@ -8,40 +8,40 @@ Structured, **official** minutes for a meeting — decisions, action items, atte
 
 ## What minutes capture
 
-| Section | Content |
-|---|---|
-| Overview | Reference number (server-generated `MMS-{meeting_id}-{YYYY}`), meeting date, start/end time, venue, chairperson, secretary — auto-inherited from the meeting |
-| Attendance | Derived from `meeting_invitations` (RSVP status + marked attendance + invitation type). Categories: Present, Apologies, Absent, Guests (QR check-in), Not marked. Names resolved server-side |
-| Agenda | Ordered items (position): number, title, presenter, discussion, decision/resolution |
-| Decisions | Numbered resolutions with responsible person, department, due date, status (`pending` → `in_progress` → `completed` / `deferred` / `cancelled`) |
-| Action items | Action, assignee, department, due date, priority (`low|medium|high|critical`), status (incl. `overdue`), remarks |
-| AOB | Free-text any-other-business plus structured AOB items (item / discussion / decision / action / responsible) |
-| Next meeting | Date, time, venue, notes |
-| Approval trail | `prepared_by/at`, `reviewed_by/at`, `approved_by/at`, `published_by/at` on the header row |
+| Section        | Content                                                                                                                                                                                      |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview       | Reference number (server-generated `MMS-{meeting_id}-{YYYY}`), meeting date, start/end time, venue, chairperson, secretary — auto-inherited from the meeting                                 |
+| Attendance     | Derived from `meeting_invitations` (RSVP status + marked attendance + invitation type). Categories: Present, Apologies, Absent, Guests (QR check-in), Not marked. Names resolved server-side |
+| Agenda         | Ordered items (position): number, title, presenter, discussion, decision/resolution                                                                                                          |
+| Decisions      | Numbered resolutions with responsible person, department, due date, status (`pending` → `in_progress` → `completed` / `deferred` / `cancelled`)                                              |
+| Action items   | Action, assignee, department, due date, priority (`low                                                                                                                                       | medium | high | critical`), status (incl. `overdue`), remarks |
+| AOB            | Free-text any-other-business plus structured AOB items (item / discussion / decision / action / responsible)                                                                                 |
+| Next meeting   | Date, time, venue, notes                                                                                                                                                                     |
+| Approval trail | `prepared_by/at`, `reviewed_by/at`, `approved_by/at`, `published_by/at` on the header row                                                                                                    |
 
 Attendance is deliberately **derived from `meeting_invitations`** — the minutes module creates no second attendance mechanism.
 
 ## Lifecycle & versioning (service-enforced)
 
-| Transition | Rule |
-|---|---|
-| Create draft | Only if no minutes exist for the meeting; requires `meetings.minutes.create` |
-| Edit draft | `meetings.minutes.update`; all child rows replaced inside **one DB transaction** (keeps ordering/numbering consistent) |
-| Publish | `meetings.minutes.publish`; stamps `published_by/at`; becomes immutable for editors |
-| Reopen | `meetings.minutes.amend`; **written reason required** (stored as `amendment_reason`), `version` +1, returns to `draft` |
-| View | Drafts: minutes managers only. Published: minutes managers **or** invitees whose `response_status = accepted` |
+| Transition   | Rule                                                                                                                   |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Create draft | Only if no minutes exist for the meeting; requires `meetings.minutes.create`                                           |
+| Edit draft   | `meetings.minutes.update`; all child rows replaced inside **one DB transaction** (keeps ordering/numbering consistent) |
+| Publish      | `meetings.minutes.publish`; stamps `published_by/at`; becomes immutable for editors                                    |
+| Reopen       | `meetings.minutes.amend`; **written reason required** (stored as `amendment_reason`), `version` +1, returns to `draft` |
+| View         | Drafts: minutes managers only. Published: minutes managers **or** invitees whose `response_status = accepted`          |
 
 The service throws typed errors which the controller maps verbatim — double publish → **409 Conflict**, no permission → **403**, unknown meeting/minutes → **404**, invalid payload → **422**. Never a blanket 400.
 
 ## Permissions (seeded idempotently by migration 034)
 
-| Permission | Roles |
-|---|---|
-| `meetings.minutes.create` | super_admin, hr_manager |
-| `meetings.minutes.view` | super_admin, hr_manager, dept_head, section_head |
-| `meetings.minutes.update` | super_admin, hr_manager |
-| `meetings.minutes.publish` | super_admin, hr_manager |
-| `meetings.minutes.amend` | super_admin, hr_manager |
+| Permission                 | Roles                                            |
+| -------------------------- | ------------------------------------------------ |
+| `meetings.minutes.create`  | super_admin, hr_manager                          |
+| `meetings.minutes.view`    | super_admin, hr_manager, dept_head, section_head |
+| `meetings.minutes.update`  | super_admin, hr_manager                          |
+| `meetings.minutes.publish` | super_admin, hr_manager                          |
+| `meetings.minutes.amend`   | super_admin, hr_manager                          |
 
 Checked server-side via the hybrid RBAC (role permissions + per-user overrides). The UI renders strictly from server-provided flags: `can_create`, `can_edit_draft`, `can_publish`, `can_reopen`, `can_view` from `GET /meetings/{id}/minutes/status`, and `minutes.can_manage` on list rows.
 
@@ -87,13 +87,13 @@ Child tables carry indexes on `minutes_id` (plus the filtered columns: `assigned
 
 Wire shapes are owned by `frontend/src/api/services/meetingMinutesService.ts`:
 
-| Call | Shape |
-|---|---|
-| `GET status` | `{ exists, status, version, reference_number, can_create, can_edit_draft, can_publish, can_reopen, can_view }` |
-| `GET minutes` | `{ minutes: {header fields}, agenda_items: [], decisions: [], action_items: [], aob_items: [], participants: [] }` |
+| Call                 | Shape                                                                                                                        |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `GET status`         | `{ exists, status, version, reference_number, can_create, can_edit_draft, can_publish, can_reopen, can_view }`               |
+| `GET minutes`        | `{ minutes: {header fields}, agenda_items: [], decisions: [], action_items: [], aob_items: [], participants: [] }`           |
 | `POST / PUT minutes` | Header fields + `agenda_items[]`, `decisions[]`, `action_items[]`, `aob_items[]`; add `publish: true` to publish in one step |
-| `POST reopen` | `{ reason }` — required |
-| `GET options` | `{ employees: [...], departments: [...] }` for the pickers |
+| `POST reopen`        | `{ reason }` — required                                                                                                      |
+| `GET options`        | `{ employees: [...], departments: [...] }` for the pickers                                                                   |
 
 ## Audit trail
 
@@ -110,5 +110,3 @@ Green at ship time with the existing suites (backend 27/27, frontend vitest 42/4
 - [SECURITY_AUDIT.md](SECURITY_AUDIT.md) — hybrid RBAC and audit-log semantics
 - [API_REFERENCE.md](API_REFERENCE.md) — authoritative route table
 - [testing.md](testing.md) — current suites and coverage gaps
-
-

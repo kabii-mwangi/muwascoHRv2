@@ -121,9 +121,9 @@ export default function TierAddWorkplanModal({
                     .map(Number)
                     .filter((n) => !isNaN(n))
                 : [],
-                planned_start_date: record.planned_start_date ?? '',
-                budget_amount: record.budget_amount != null ? String(record.budget_amount) : '',
-                resource_notes: record.resource_notes ?? '',
+              planned_start_date: record.planned_start_date ?? '',
+              budget_amount: record.budget_amount != null ? String(record.budget_amount) : '',
+              resource_notes: record.resource_notes ?? '',
             },
           ]
         : [],

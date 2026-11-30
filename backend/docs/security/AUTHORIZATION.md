@@ -45,43 +45,43 @@ server-side**:
 
 ## 4. Module gate examples
 
-| Area | Route permission patterns |
-|---|---|
-| Employees | `employees:view/create/edit/delete` |
-| Leave | `leave:view/apply/manage/approve/reject/invalidate` |
-| Attendance | `attendance:view` (self-service clock is allowlisted + ownership-enforced) |
-| Meetings | `meetings:view/create/edit/delete/invite/confirm/manage` |
-| Reports | `reports:view/export` |
-| Users | `users:view/create/edit/delete` |
-| Permissions | `permission_overrides:view/manage` |
-| Audit | `audit:view/export` |
-| System errors | `system_errors:view/manage` |
+| Area          | Route permission patterns                                                  |
+| ------------- | -------------------------------------------------------------------------- |
+| Employees     | `employees:view/create/edit/delete`                                        |
+| Leave         | `leave:view/apply/manage/approve/reject/invalidate`                        |
+| Attendance    | `attendance:view` (self-service clock is allowlisted + ownership-enforced) |
+| Meetings      | `meetings:view/create/edit/delete/invite/confirm/manage`                   |
+| Reports       | `reports:view/export`                                                      |
+| Users         | `users:view/create/edit/delete`                                            |
+| Permissions   | `permission_overrides:view/manage`                                         |
+| Audit         | `audit:view/export`                                                        |
+| System errors | `system_errors:view/manage`                                                |
 
 ## 5. Record-level scope checks (IDOR)
 
 Verified ownership/scope guards (pinned by
 `backend/tests/Unit/Security/IdorOwnershipEnforcementTest.php`):
 
-| Endpoint | Guard |
-|---|---|
-| `POST /notifications/{id}/read` | SQL scoped `AND user_id = ?` |
-| `PUT /leave/{id}/cancel` | applicant's employee id must equal application's employee_id |
-| `GET /profile/documents/{id}` | owner employee OR `employees:view` |
-| `GET /leave/{id}/documents/{documentId}` | `getDocument($applicationId, $userId)` |
-| `POST /complaints` | own complaints to employees; `complaints:view` holders see all |
-| Meeting minutes view | `MeetingMinutesService` restricts draft/publish visibility |
-| Attendance by employee | `attendance:view` + org-scope/DashboardService |
+| Endpoint                                 | Guard                                                          |
+| ---------------------------------------- | -------------------------------------------------------------- |
+| `POST /notifications/{id}/read`          | SQL scoped `AND user_id = ?`                                   |
+| `PUT /leave/{id}/cancel`                 | applicant's employee id must equal application's employee_id   |
+| `GET /profile/documents/{id}`            | owner employee OR `employees:view`                             |
+| `GET /leave/{id}/documents/{documentId}` | `getDocument($applicationId, $userId)`                         |
+| `POST /complaints`                       | own complaints to employees; `complaints:view` holders see all |
+| Meeting minutes view                     | `MeetingMinutesService` restricts draft/publish visibility     |
+| Attendance by employee                   | `attendance:view` + org-scope/DashboardService                 |
 
 ## 6. Mass assignment (Phase 7)
 
 `UserService` and `EmployeeService` now filter client payloads through
 explicit allowlists before the repositories build column lists.
 
-| Service call | Allowlist |
-|---|---|
-| `UserService::createUser` | `USER_WRITABLE_FIELDS` + create-only `is_active` |
-| `UserService::updateUser` | `USER_WRITABLE_FIELDS` (no `is_active`; status via toggle-status) |
-| `EmployeeService::createEmployee/updateEmployee/updateEmployeeProfile` | `EMPLOYEE_WRITABLE_FIELDS` |
+| Service call                                                           | Allowlist                                                         |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `UserService::createUser`                                              | `USER_WRITABLE_FIELDS` + create-only `is_active`                  |
+| `UserService::updateUser`                                              | `USER_WRITABLE_FIELDS` (no `is_active`; status via toggle-status) |
+| `EmployeeService::createEmployee/updateEmployee/updateEmployeeProfile` | `EMPLOYEE_WRITABLE_FIELDS`                                        |
 
 Blocked writes: `session_token`, `login_identifier`, `last_activity`,
 `profile_token`, `profile_image_url` (endpoint-owned), `salary`,
@@ -90,12 +90,12 @@ Blocked writes: `session_token`, `login_identifier`, `last_activity`,
 
 ## 7. Verification matrix
 
-| Actor | Operation | Result |
-|---|---|---|
-| Unauthenticated | any protected route | 401 |
-| Employee | own resource | allowed |
-| Employee | another employee's resource | denied (service scope) |
-| HR | employee-level management | allowed via `employees:*` |
-| Admin/SuperAdmin | restricted administration | allowed via catalog |
-| Manager | admin-only op | 403 |
-| Non-super-admin | assign `super_admin` | 403/InvalidArgumentException |
+| Actor            | Operation                   | Result                       |
+| ---------------- | --------------------------- | ---------------------------- |
+| Unauthenticated  | any protected route         | 401                          |
+| Employee         | own resource                | allowed                      |
+| Employee         | another employee's resource | denied (service scope)       |
+| HR               | employee-level management   | allowed via `employees:*`    |
+| Admin/SuperAdmin | restricted administration   | allowed via catalog          |
+| Manager          | admin-only op               | 403                          |
+| Non-super-admin  | assign `super_admin`        | 403/InvalidArgumentException |

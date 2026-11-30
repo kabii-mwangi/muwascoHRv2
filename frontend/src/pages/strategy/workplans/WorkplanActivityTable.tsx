@@ -262,9 +262,7 @@ export default function WorkplanActivityTable({
             <th className={th}>Responsible Unit</th>
             <th className={th}>Timeline</th>
             <th className={th}>Progress &amp; Status</th>
-            {view !== 'section' && (
-              <th className={`${th} text-center`}>Cascade Status</th>
-            )}
+            {view !== 'section' && <th className={`${th} text-center`}>Cascade Status</th>}
             <th className={`${th} text-right`}>Actions</th>
           </tr>
         </thead>
@@ -283,7 +281,7 @@ export default function WorkplanActivityTable({
                     </span>
                     {view !== 'section' && (
                       <>
-                        {(row.parent_objective_id || (row.children_count ?? 0) > 0) ? (
+                        {row.parent_objective_id || (row.children_count ?? 0) > 0 ? (
                           <span
                             title={
                               (row.children_count ?? 0) > 0
@@ -377,24 +375,24 @@ export default function WorkplanActivityTable({
                 <td className={`${td} text-right whitespace-nowrap`}>
                   <div className="inline-flex items-center gap-1">
                     {/* The per-row Cascade button is omitted on the section /
-                      * subsection tiers because cascade-to-subsection is handled
-                      * inside the Edit activity modal ("Cascade to Subsection" /
-                      * "Keep at section level"). Keep it for department / MD
-                      * tiers where the cascade dialog is the cascade path. */}
+                     * subsection tiers because cascade-to-subsection is handled
+                     * inside the Edit activity modal ("Cascade to Subsection" /
+                     * "Keep at section level"). Keep it for department / MD
+                     * tiers where the cascade dialog is the cascade path. */}
                     {view !== 'department' &&
                       view !== 'section' &&
                       view !== 'subsection' &&
                       onCascade &&
                       canManage &&
-                      ((!canCascade) || canCascade(row)) && (
-                      <button
-                        onClick={() => onCascade(row)}
-                        title="Cascade downward"
-                        className="rounded p-1.5 text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-900/30"
-                      >
-                        <GitBranch className="h-4 w-4" />
-                      </button>
-                    )}
+                      (!canCascade || canCascade(row)) && (
+                        <button
+                          onClick={() => onCascade(row)}
+                          title="Cascade downward"
+                          className="rounded p-1.5 text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-900/30"
+                        >
+                          <GitBranch className="h-4 w-4" />
+                        </button>
+                      )}
                     {onEdit && canManage && (
                       <button
                         onClick={() => onEdit(row)}

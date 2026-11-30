@@ -54,9 +54,7 @@ function activityMatchesEmployee(act: KpiActivity, emp: KpiEmployee): boolean {
 }
 
 type ModalState =
-  | { open: false }
-  | { open: true; mode: 'add' }
-  | { open: true; mode: 'edit'; record: Kpi };
+  { open: false } | { open: true; mode: 'add' } | { open: true; mode: 'edit'; record: Kpi };
 
 const inputCls =
   'w-full rounded-md border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-gray-700 dark:text-gray-200';
@@ -231,8 +229,7 @@ export default function Kpis() {
       }
 
       const empType = (emp.employee_type || '').toLowerCase();
-      const isSubSectionHead =
-        empType === 'sub_section_head' || empType === 'subsection_head';
+      const isSubSectionHead = empType === 'sub_section_head' || empType === 'subsection_head';
       if (emp.subsection_id == null) return !isSubSectionHead;
       return isSubSectionHead;
     });
@@ -366,9 +363,7 @@ export default function Kpis() {
       return;
     }
     if (
-      formEmpIds.some(
-        (id) => !filteredEmployees.some((employee) => Number(employee.id) === id),
-      )
+      formEmpIds.some((id) => !filteredEmployees.some((employee) => Number(employee.id) === id))
     ) {
       setError('Selected employees must belong to a linked objective section.');
       return;
@@ -881,7 +876,9 @@ export default function Kpis() {
             <div>
               <h3 className={labelCls}>3. KPI Name *</h3>
               <div>
-                <label className={labelCls} htmlFor="kpi-name">KPI Name *</label>
+                <label className={labelCls} htmlFor="kpi-name">
+                  KPI Name *
+                </label>
                 <input
                   id="kpi-name"
                   className={inputCls}
@@ -895,7 +892,9 @@ export default function Kpis() {
             <div>
               <h3 className={labelCls}>4. Aggregate Max Score *</h3>
               <div>
-                <label className={labelCls} htmlFor="kpi-max-score">Aggregate Max Score *</label>
+                <label className={labelCls} htmlFor="kpi-max-score">
+                  Aggregate Max Score *
+                </label>
                 <input
                   id="kpi-max-score"
                   type="number"

@@ -39,27 +39,28 @@ MySQL               — InnoDB, foreign keys, ENUMs
 Laravel-shaped Phase 7 concepts map to this framework's own conventions
 (same mapping Phases 1–5 used):
 
-| Mandate concept | Implemented as |
-|---|---|
-| Middleware | `SecurityMiddleware` + `AuthenticationMiddleware` + `AuthorizationMiddleware` invoked from `api.php` |
-| Policies | Route permission metadata (`module:action`) + `AuthorizationService` (deny-over-grant) + per-record scope checks in services |
-| Form Requests | `App\Validators\*` + enum whitelists matched to schema ENUMs |
-| `$fillable` | Explicit field allowlists in `UserService`/`EmployeeService` (Phase 7 `filterWritable()`) |
-| Rate limiting | File-backed flock-atomic counters, keyed action+IP+account |
-| Audit | `AuditService` (actor/action/target/before-after) + structured PII-safe `logger()` |
+| Mandate concept | Implemented as                                                                                                               |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Middleware      | `SecurityMiddleware` + `AuthenticationMiddleware` + `AuthorizationMiddleware` invoked from `api.php`                         |
+| Policies        | Route permission metadata (`module:action`) + `AuthorizationService` (deny-over-grant) + per-record scope checks in services |
+| Form Requests   | `App\Validators\*` + enum whitelists matched to schema ENUMs                                                                 |
+| `$fillable`     | Explicit field allowlists in `UserService`/`EmployeeService` (Phase 7 `filterWritable()`)                                    |
+| Rate limiting   | File-backed flock-atomic counters, keyed action+IP+account                                                                   |
+| Audit           | `AuditService` (actor/action/target/before-after) + structured PII-safe `logger()`                                           |
 
 ## 2. Trust boundaries
 
-| Boundary | Enforcement |
-|---|---|
-| Internet → API | TLS at LB/proxy; HTTPS-only cookies; HSTS on HTTPS; CORS allowlist |
-| Browser → API (state change) | CSRF Origin/Referer validation (`CSRF_ORIGIN_ENFORCE`) + SameSite=Lax |
-| Unauthenticated → protected route | `AuthenticationMiddleware` single gate → 401 |
-| Authenticated → route | Route permission metadata → `AuthorizationMiddleware` → 403 |
-| User → another user's resource | Service ownership/scope checks (IDOR pins) |
-| User → protected columns | Mass-assignment allowlists in services |
-| Executable webroot | Uploads tree denied (`backend/public/uploads/.htaccess`) |
-| Attacker → secrets in Git | `scripts/ci/secret_scan.php` BLOCKING CI gate |
+| Boundary                          | Enforcement                                                           |
+| --------------------------------- | --------------------------------------------------------------------- |
+| Internet → API                    | TLS at LB/proxy; HTTPS-only cookies; HSTS on HTTPS; CORS allowlist    |
+| Browser → API (state change)      | CSRF Origin/Referer validation (`CSRF_ORIGIN_ENFORCE`) + SameSite=Lax |
+| Unauthenticated → protected route | `AuthenticationMiddleware` single gate → 401                          |
+| Authenticated → route             | Route permission metadata → `AuthorizationMiddleware` → 403           |
+| User → another user's resource    | Service ownership/scope checks (IDOR pins)                            |
+| User → protected columns          | Mass-assignment allowlists in services                                |
+| Executable webroot                | Uploads tree denied (`backend/public/uploads/.htaccess`)              |
+| Attacker → secrets in Git         | `scripts/ci/secret_scan.php` BLOCKING CI gate                         |
+
 ## 3. Security layers (defense in depth)
 
 1. **Transport**: HTTPS, HSTS, secure cookies, trusted-proxy proto detection.
@@ -83,26 +84,26 @@ Laravel-shaped Phase 7 concepts map to this framework's own conventions
 
 ## 4. Sensitive data map
 
-| Data | Storage | Additional controls |
-|---|---|---|
-| Password hashes | `users.password` (Argon2ID/bcrypt) | never logged; redacted in audit `new_values` |
-| JWT secrets | `.env` → `JWT_SECRET` | fail-safe: missing/short/known-default rejected |
-| Session tokens | `users.session_token` | not client-writable (mass-assignment allowlist) |
-| Refresh tokens | `refresh_tokens` table | revoked on logout/password-change/disable/delete |
-| Employee personal data | `employees` (national_id, dob, salary…) | `salary` and `profile_token` not client-writable; profile-image endpoints own `profile_image_url` |
-| HR documents | private `backend/storage/uploads` + legacy `backend/public/uploads` | webroot tree denied; authorized streaming endpoints only |
-| SMS/VAPID/mail creds | `.env` | never committed; `.env` gitignored |
+| Data                   | Storage                                                             | Additional controls                                                                               |
+| ---------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Password hashes        | `users.password` (Argon2ID/bcrypt)                                  | never logged; redacted in audit `new_values`                                                      |
+| JWT secrets            | `.env` → `JWT_SECRET`                                               | fail-safe: missing/short/known-default rejected                                                   |
+| Session tokens         | `users.session_token`                                               | not client-writable (mass-assignment allowlist)                                                   |
+| Refresh tokens         | `refresh_tokens` table                                              | revoked on logout/password-change/disable/delete                                                  |
+| Employee personal data | `employees` (national_id, dob, salary…)                             | `salary` and `profile_token` not client-writable; profile-image endpoints own `profile_image_url` |
+| HR documents           | private `backend/storage/uploads` + legacy `backend/public/uploads` | webroot tree denied; authorized streaming endpoints only                                          |
+| SMS/VAPID/mail creds   | `.env`                                                              | never committed; `.env` gitignored                                                                |
 
 ## 5. Phase 7 additions at a glance
 
-| Change | File(s) |
-|---|---|
-| Retired unvalidated upload action | `backend/app/Controllers/Employee/EmployeeController.php` |
-| Locked down uploads webroot | `backend/public/uploads/.htaccess` |
-| CSRF Origin/Referer enforcement | `backend/app/Middleware/SecurityMiddleware.php` (wired in `run()`) |
-| Route throttling metadata + enforcement | `api.php` (router `add()` + `dispatch()`), `backend/config/rate_limits.php` |
-| Mass-assignment allowlists | `backend/app/Services/UserService.php`, `backend/app/Services/EmployeeService.php` |
-| Hardened file-streaming headers | `SecurityMiddleware::applyStreamHeaders()` + 3 streaming endpoints |
-| Production env template | `.env.production.example` |
-| Regression suites | `backend/tests/Unit/Middleware/*`, `backend/tests/Unit/Security/*` |
-| Documentation | this directory |
+| Change                                  | File(s)                                                                            |
+| --------------------------------------- | ---------------------------------------------------------------------------------- |
+| Retired unvalidated upload action       | `backend/app/Controllers/Employee/EmployeeController.php`                          |
+| Locked down uploads webroot             | `backend/public/uploads/.htaccess`                                                 |
+| CSRF Origin/Referer enforcement         | `backend/app/Middleware/SecurityMiddleware.php` (wired in `run()`)                 |
+| Route throttling metadata + enforcement | `api.php` (router `add()` + `dispatch()`), `backend/config/rate_limits.php`        |
+| Mass-assignment allowlists              | `backend/app/Services/UserService.php`, `backend/app/Services/EmployeeService.php` |
+| Hardened file-streaming headers         | `SecurityMiddleware::applyStreamHeaders()` + 3 streaming endpoints                 |
+| Production env template                 | `.env.production.example`                                                          |
+| Regression suites                       | `backend/tests/Unit/Middleware/*`, `backend/tests/Unit/Security/*`                 |
+| Documentation                           | this directory                                                                     |

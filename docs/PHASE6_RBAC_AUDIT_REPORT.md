@@ -32,10 +32,10 @@ The system already had a Phase 2 authorization engine built around:
 
 1. **HR Manager / Managing Director Settings-API bypass.** The Settings page
    tabs were `super_admin`-only, but the **system settings API** (`GET|PUT
-   /settings`) was gated `admin:view`/`admin:manage`, which were still seeded to
+/settings`) was gated `admin:view`/`admin:manage`, which were still seeded to
    `hr_manager`. Hiding the sidebar/tab did not protect the API (Section 8).
 2. **Permission administration still open to HR.** `permission_overrides:view/
-   manage` and `users:*` remained granted to `hr_manager`, contradicting
+manage` and `users:*` remained granted to `hr_manager`, contradicting
    Section 8 ("HR Manager must also be restricted from permission management").
 3. **Officer/Employee over-broad default grants.** Non-manager roles still held
    `employees:view`, `reports:view`, `financial_year:view`, `performance:view`
@@ -77,9 +77,10 @@ Authenticated user id (never a client-supplied role)
 
 **Data scope is resolved separately** after permission: `OrgScope` derives
 department/section/subsection from the authenticated session + employee record
+
 - never from request parameters, query strings, hidden fields or localStorage.
-Page access (`attendance:view`) is deliberately distinct from data scope
-(`attendanceWhere()` -> own / unit / all).
+  Page access (`attendance:view`) is deliberately distinct from data scope
+  (`attendanceWhere()` -> own / unit / all).
 
 This precedence is identical across backend (`AuthorizationService`), route
 gates (`AuthorizationMiddleware`), the `/auth/user` effective-set the frontend
@@ -91,19 +92,19 @@ consumes, the sidebar, the route guards and the permission-management UI
 Applied by migration `038_role_permission_matrix.sql` (idempotent, always
 re-runnable) and locked by `RolePermissionMatrixTest`:
 
-| Role | Default matrix |
-|---|---|
-| Officer | Dashboard, Profile (own), Attendance (own), My Meetings (authorized), Leave Application (own), Leave Profile (own), `settings:notifications` (self) - **nothing else** |
-| Employee | Same minimal self-service set as Officer |
-| Sub-section Head | Officer set + leave:manage/approve/reject (own subsection), workplans (own subsection), notifications |
-| Section Head | Hierarchical set + section leave management + section workplans |
-| Department Head | Hierarchical set + department leave management + department workplans |
-| Manager | Existing configured set + **Leave Profile (own)** + `leave:view/apply` seeded (Phase 6 follow-up) + `settings:notifications` |
-| HR Manager | **All HR modules EXCEPT Settings + permission admin + user admin + Settings API**; `meetings:dashboard` (org-wide) + `settings:notifications` |
-| Managing Director | **All operational modules EXCEPT Settings + permission admin + user admin + Settings API**; `meetings:dashboard` + `settings:notifications` |
-| BOD Chairman | Existing configured set + **Leave Profile (own)** + `leave:view/apply` seeded + `settings:notifications` |
-| Super Admin | Everything (engine policy + catalog rows for UI completeness) |
-| Unknown role | Everything denied (explicitly tested) |
+| Role              | Default matrix                                                                                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Officer           | Dashboard, Profile (own), Attendance (own), My Meetings (authorized), Leave Application (own), Leave Profile (own), `settings:notifications` (self) - **nothing else** |
+| Employee          | Same minimal self-service set as Officer                                                                                                                               |
+| Sub-section Head  | Officer set + leave:manage/approve/reject (own subsection), workplans (own subsection), notifications                                                                  |
+| Section Head      | Hierarchical set + section leave management + section workplans                                                                                                        |
+| Department Head   | Hierarchical set + department leave management + department workplans                                                                                                  |
+| Manager           | Existing configured set + **Leave Profile (own)** + `leave:view/apply` seeded (Phase 6 follow-up) + `settings:notifications`                                           |
+| HR Manager        | **All HR modules EXCEPT Settings + permission admin + user admin + Settings API**; `meetings:dashboard` (org-wide) + `settings:notifications`                          |
+| Managing Director | **All operational modules EXCEPT Settings + permission admin + user admin + Settings API**; `meetings:dashboard` + `settings:notifications`                            |
+| BOD Chairman      | Existing configured set + **Leave Profile (own)** + `leave:view/apply` seeded + `settings:notifications`                                                               |
+| Super Admin       | Everything (engine policy + catalog rows for UI completeness)                                                                                                          |
+| Unknown role      | Everything denied (explicitly tested)                                                                                                                                  |
 
 `settings:notifications` is granted to **all 10 roles** - it is the self-service
 own-preferences tab (backend preference APIs are authenticated-only self-service,
@@ -127,21 +128,21 @@ role.
 route maps to its required permission, consumed by `App.jsx` (route guards), the
 `Sidebar` (visibility) and `SettingsLayout` (tabs + index redirect). Key entries:
 
-| Page / route | Permission |
-|---|---|
-| `/dashboard` | `dashboard:view` |
-| `/profile` | `profile:view` |
-| `/attendance` | `attendance:view` |
-| `/attendance/dashboard` | `attendance:manage` |
-| `/leave`, `/leave/apply`, `/leave/profile` | `leave:view` / `leave:apply` / `leave:view` (Leave Profile open to ALL roles) |
-| `/leave/manage` | `leave:manage` |
-| `/leave/roster`, `/leave/oversight` | `leave:manage` (Phase 6 change) |
-| `/my-meetings` | `meetings:view` |
+| Page / route                                                  | Permission                                                                            |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `/dashboard`                                                  | `dashboard:view`                                                                      |
+| `/profile`                                                    | `profile:view`                                                                        |
+| `/attendance`                                                 | `attendance:view`                                                                     |
+| `/attendance/dashboard`                                       | `attendance:manage`                                                                   |
+| `/leave`, `/leave/apply`, `/leave/profile`                    | `leave:view` / `leave:apply` / `leave:view` (Leave Profile open to ALL roles)         |
+| `/leave/manage`                                               | `leave:manage`                                                                        |
+| `/leave/roster`, `/leave/oversight`                           | `leave:manage` (Phase 6 change)                                                       |
+| `/my-meetings`                                                | `meetings:view`                                                                       |
 | `/meetings`, `/meetings/:id/details`, `/meetings/:id/confirm` | `meetings:dashboard` (Phase 6 follow-up: org-wide dashboard - HR/MD/super admin only) |
-| `/meetings/create`, `/meetings/:id/edit` | `meetings:create` / `meetings:edit` |
-| `/strategy/workplans*` | `workplan:view` (tier scope server-side) |
-| `/settings` + every tab | `settings:view` / `settings:<tab>` |
-| `/employees/**`, `/departments`, HR admin, reports | their catalog permissions |
+| `/meetings/create`, `/meetings/:id/edit`                      | `meetings:create` / `meetings:edit`                                                   |
+| `/strategy/workplans*`                                        | `workplan:view` (tier scope server-side)                                              |
+| `/settings` + every tab                                       | `settings:view` / `settings:<tab>`                                                    |
+| `/employees/**`, `/departments`, HR admin, reports            | their catalog permissions                                                             |
 
 ## Data Scope Model
 
@@ -153,7 +154,7 @@ route maps to its required permission, consumed by `App.jsx` (route guards), the
   (deny), never expose data.
 - **Leave profiles:** `LeaveProfileService::canViewProfile($target)` - officer
   -> only own `employees.id`; heads -> same subsection/section/department;
-  HR/MD/super admin -> anyone. The employee *list* endpoint (`profileEmployees`)
+  HR/MD/super admin -> anyone. The employee _list_ endpoint (`profileEmployees`)
   returns only the caller's reachable set.
 - **Approvals/workplans/strategy:** OrgScope narrowing per module (existing
   `scopeWhere`, `canManagePerformance` chain).
@@ -225,14 +226,14 @@ Sidebar = UX only. Routes and backend still enforce everything independently.
 
 ## Settings Permission Changes
 
-| Setting surface | Default |
-|---|---|
-| `/settings` page shell (`settings:view`) | super_admin |
-| Profile / Security / Audit / Users / Permissions / Monitoring tabs | super_admin (each independently seeded) |
-| Notifications tab (`settings:notifications`) | **All 10 roles** (self-service) |
-| `GET|PUT /settings` system-settings API (`admin:*`) | super_admin (hr_manager revoked) |
-| `/permissions/*` API (`permission_overrides:*`) | super_admin |
-| `/users` admin API (`users:*`) | super_admin |
+| Setting surface                                                    | Default                                        |
+| ------------------------------------------------------------------ | ---------------------------------------------- |
+| `/settings` page shell (`settings:view`)                           | super_admin                                    |
+| Profile / Security / Audit / Users / Permissions / Monitoring tabs | super_admin (each independently seeded)        |
+| Notifications tab (`settings:notifications`)                       | **All 10 roles** (self-service)                |
+| `GET                                                               | PUT /settings` system-settings API (`admin:*`) | super_admin (hr_manager revoked) |
+| `/permissions/*` API (`permission_overrides:*`)                    | super_admin                                    |
+| `/users` admin API (`users:*`)                                     | super_admin                                    |
 
 All defaults overridable per user via the Override System.
 
@@ -269,24 +270,24 @@ All defaults overridable per user via the Override System.
 
 Checked against the final migration state on both dev and test databases:
 
-| Bypass attempt | Expected | Result |
-|---|---|---|
-| Officer navigates to `/settings`, `/settings/permissions`, `/settings/users` | 403 / Access Denied | PASS - `settings:*` super_admin; officer engine-deny |
-| Officer changes employee id on `/attendance/employee/{id}` / `hr-employee-history` | 403 | PASS - `attendanceEmployeeAllowed` own-row pin |
-| Officer requests another employee's leave profile (`/leave/profile/{id}`) | 403 / own data | PASS - `canViewProfile` ownership |
-| Officer fetches department-level attendance | own records only | PASS - `attendanceWhere` = `a.employee_id = ?` |
-| Officer calls `/leave/roster/upcoming` etc. | 403 | PASS - gate now `leave:manage` |
-| Sub-section head requests another section's attendance / leave profile | 403 | PASS - unit narrowing + canViewProfile |
-| Department head requests another department's data | 403 | PASS - unit narrowing |
-| Section head requests `/leave/manage?section_id=99` (foreign section) | workflow-scope deny | PASS - service scope; gate `leave:manage` |
-| HR Manager calls `GET /settings`, `PUT /settings` | 403 | PASS - `admin:view/manage` revoked |
-| HR Manager calls `/permissions/*`, `/users*` APIs | 403 | PASS - `permission_overrides`/`users` revoked |
-| Managing Director calls Settings APIs | absent-from-role -> deny | PASS - no `settings`/`admin`/`permission_overrides` grants to MD |
-| Unauthorized user calls permission API | 403 | PASS - route-gated `permission_overrides:view` |
-| Unknown role attempts any module | 403 | PASS - explicit test `testUnknownRoleAndUnknownPermissionDefaultToDeny` |
-| Officer calls `GET /meetings` / `/meetings/stats` | 403 | PASS - gates `meetings:create` / `meetings:dashboard`; officer holds neither |
-| Dept Head calls `GET /meetings` | own organized meetings only | PASS - `indexAction` scopes to `m.created_by = caller` unless `meetings:dashboard` |
-| Officer navigates to `/meetings` / `/meetings/:id/details` | Access Denied | PASS - registry requires `meetings:dashboard` |
+| Bypass attempt                                                                     | Expected                    | Result                                                                             |
+| ---------------------------------------------------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------- |
+| Officer navigates to `/settings`, `/settings/permissions`, `/settings/users`       | 403 / Access Denied         | PASS - `settings:*` super_admin; officer engine-deny                               |
+| Officer changes employee id on `/attendance/employee/{id}` / `hr-employee-history` | 403                         | PASS - `attendanceEmployeeAllowed` own-row pin                                     |
+| Officer requests another employee's leave profile (`/leave/profile/{id}`)          | 403 / own data              | PASS - `canViewProfile` ownership                                                  |
+| Officer fetches department-level attendance                                        | own records only            | PASS - `attendanceWhere` = `a.employee_id = ?`                                     |
+| Officer calls `/leave/roster/upcoming` etc.                                        | 403                         | PASS - gate now `leave:manage`                                                     |
+| Sub-section head requests another section's attendance / leave profile             | 403                         | PASS - unit narrowing + canViewProfile                                             |
+| Department head requests another department's data                                 | 403                         | PASS - unit narrowing                                                              |
+| Section head requests `/leave/manage?section_id=99` (foreign section)              | workflow-scope deny         | PASS - service scope; gate `leave:manage`                                          |
+| HR Manager calls `GET /settings`, `PUT /settings`                                  | 403                         | PASS - `admin:view/manage` revoked                                                 |
+| HR Manager calls `/permissions/*`, `/users*` APIs                                  | 403                         | PASS - `permission_overrides`/`users` revoked                                      |
+| Managing Director calls Settings APIs                                              | absent-from-role -> deny    | PASS - no `settings`/`admin`/`permission_overrides` grants to MD                   |
+| Unauthorized user calls permission API                                             | 403                         | PASS - route-gated `permission_overrides:view`                                     |
+| Unknown role attempts any module                                                   | 403                         | PASS - explicit test `testUnknownRoleAndUnknownPermissionDefaultToDeny`            |
+| Officer calls `GET /meetings` / `/meetings/stats`                                  | 403                         | PASS - gates `meetings:create` / `meetings:dashboard`; officer holds neither       |
+| Dept Head calls `GET /meetings`                                                    | own organized meetings only | PASS - `indexAction` scopes to `m.created_by = caller` unless `meetings:dashboard` |
+| Officer navigates to `/meetings` / `/meetings/:id/details`                         | Access Denied               | PASS - registry requires `meetings:dashboard`                                      |
 
 ## Override System
 
@@ -314,6 +315,7 @@ ROLE DEFAULTS  +  EXPLICIT GRANTS  -  EXPLICIT RESTRICTIONS  =  EFFECTIVE
   rejected (403 / own-data only).
 - `employees:view`, `reports:view`, `financial_year:*`, `performance:view`,
   `strategic_plan:*`, `performance_contract:*`, `workplan:*` etc. are revoked by
+
 ## Security Issues Fixed
 
 1. HR Manager / Managing Director Settings-API bypass (system settings readable/
@@ -335,6 +337,7 @@ ROLE DEFAULTS  +  EXPLICIT GRANTS  -  EXPLICIT RESTRICTIONS  =  EFFECTIVE
 ## Files Modified
 
 Backend:
+
 - `backend/config/permissions.php` - `settings` module catalog (8 actions).
 - `backend/database/migrations/038_role_permission_matrix.sql` - default matrix
   incl. `admin:*` revocation.
@@ -355,6 +358,7 @@ Backend:
   `/meetings/eligible-employees` -> `meetings:create`.
 
 **Phase 6 follow-up (Leave Profile for all roles / Meetings Dashboard senior-only):**
+
 - `backend/database/migrations/038_role_permission_matrix.sql` - added
   `meetings:dashboard` seeds (hr_manager/managing_director/super_admin) and
   `leave:view/apply` seeds for manager + bod_chairman.
@@ -366,7 +370,7 @@ Backend:
   all-role Leave Profile submenu.
 - `backend/tests/Unit/Authorization/RolePermissionMatrixTest.php` - new
   `testEveryRoleCanOpenTheirOwnLeaveProfile` + dashboard assertions.
-Frontend:
+  Frontend:
 - `frontend/src/config/pagePermissions.jsx` - the Page Permission Registry
   (settings tabs, roster/oversight `leave:manage`, attendance dashboard).
 - `frontend/src/App.jsx` - every route registry-guarded; SafeFallback.
@@ -389,6 +393,7 @@ Frontend:
 - `frontend/src/widgets` / attendance pages - centralized `can()` where relevant.
 
 Docs:
+
 - `docs/AUTHORIZATION.md` - Phase 6 addendum; corrected Section 7.2 and 10.1.
 - `docs/PHASE6_RBAC_AUDIT_REPORT.md` - this report.
 
@@ -431,7 +436,7 @@ early exit was removed). Apply to every environment: dev / test / staging / prod
 - **Pre-existing:** `ErrorTrackerFailSafeTest` singleton state issue (unrelated
   to authorization, tracked separately).
 - **Role changes mid-session:** the permission set force-refreshes from
-  `/auth/user` (which re-derives role and permissions), but a user whose *role*
+  `/auth/user` (which re-derives role and permissions), but a user whose _role_
   is changed keeps the session `user_role` until next login. Safe-by-default:
   the engine re-derives roles from trusted context on every authorization check.
 - **Frontend is UX:** hiding sidebar/route/button must never be treated as a
@@ -515,7 +520,7 @@ system - no duplicate architecture.
 ### Corrected Default Matrix (delta)
 
 | Module    | Officer | Sub-section Head | Section Head | Dept Head | HR Manager | Managing Director | Super Admin |
-|-----------|---------|------------------|--------------|-----------|------------|-------------------|-------------|
+| --------- | ------- | ---------------- | ------------ | --------- | ---------- | ----------------- | ----------- |
 | Employees | DENY    | DENY             | DENY         | DENY      | ALLOW      | DENY              | ALLOW       |
 | Roster    | DENY    | DENY             | DENY         | DENY      | ALLOW      | DENY              | ALLOW       |
 | Reports   | DENY    | DENY             | DENY         | DENY      | ALLOW      | DENY              | ALLOW       |

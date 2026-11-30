@@ -43,7 +43,7 @@ self.addEventListener('push', (event) => {
       vibrate: [200, 100, 200],
       requireInteraction: false,
       data: { url: (data.data && data.data.url) || 'attendance' },
-    })
+    }),
   );
 });
 
@@ -57,7 +57,7 @@ self.addEventListener('notificationclick', (event) => {
 
   const targetUrl = new URL(
     (event.notification.data && event.notification.data.url) || 'attendance',
-    self.registration.scope
+    self.registration.scope,
   ).href;
 
   event.waitUntil(
@@ -69,7 +69,7 @@ self.addEventListener('notificationclick', (event) => {
 
       // Prefer a window already inside the app scope.
       const appWindow = windowClients.find((client) =>
-        client.url.startsWith(self.registration.scope)
+        client.url.startsWith(self.registration.scope),
       );
 
       if (appWindow) {
@@ -86,6 +86,6 @@ self.addEventListener('notificationclick', (event) => {
       }
 
       return self.clients.openWindow(targetUrl);
-    })()
+    })(),
   );
 });

@@ -42,7 +42,7 @@ Notable properties:
 
 - The **permission requirement of every endpoint is defined by the server**
   (in the `api.php` route table), never by request parameters. See §10.
-- A route with `null` permission is *authenticated-only*; it must appear in
+- A route with `null` permission is _authenticated-only_; it must appear in
   `backend/config/authz_allowlist.php` (self-service / public list).
 - Controllers still call `requirePermission()` as **defense in depth**, but all
   of them funnel through the same underlying engine (§4.1).
@@ -50,20 +50,20 @@ Notable properties:
 
 ---## 2. Components
 
-| Component | Role |
-|---|---|
-| `AuthenticationMiddleware` | Single authentication gate. Defines `PUBLIC_ROUTES` (the only pre-auth endpoints). |
-| `AuthorizationMiddleware` | Enforces a server-defined `module:action` on a route; **never reads request parameters**. |
-| `AuthorizationService` | The single authorization engine (singleton). See §3. |
-| `RBAC` helper | Role↔permission lookup against `role_permissions`, plus super-admin policy. |
-| `Auth` helper | Resolves the authenticated user id and session role. |
-| `BaseController` | `requirePermission(module, action)` convenience → `Auth::hasPermission()`. |
-| `Gate` / `EmployeePolicy` | Thin conveniences that **delegate** to `AuthorizationService` (§4.2) — never parallel rules. |
-| `PermissionService` | Manages user-specific overrides (`user_page_permissions`), validates against catalog, audits. |
-| `UserPagePermission` | Model over `user_page_permissions`; module lists are **derived from the catalog** (§6). |
-| `config/permissions.php` | **The permission catalog — single source of truth** (§6). |
-| `config/authz_allowlist.php` | Reviewed allowlist of permission-less (authenticated-only/public) routes (§10). |
-| Frontend `useAuth().can()` | UX visibility only — never a security boundary (§12). |
+| Component                    | Role                                                                                          |
+| ---------------------------- | --------------------------------------------------------------------------------------------- |
+| `AuthenticationMiddleware`   | Single authentication gate. Defines `PUBLIC_ROUTES` (the only pre-auth endpoints).            |
+| `AuthorizationMiddleware`    | Enforces a server-defined `module:action` on a route; **never reads request parameters**.     |
+| `AuthorizationService`       | The single authorization engine (singleton). See §3.                                          |
+| `RBAC` helper                | Role↔permission lookup against `role_permissions`, plus super-admin policy.                   |
+| `Auth` helper                | Resolves the authenticated user id and session role.                                          |
+| `BaseController`             | `requirePermission(module, action)` convenience → `Auth::hasPermission()`.                    |
+| `Gate` / `EmployeePolicy`    | Thin conveniences that **delegate** to `AuthorizationService` (§4.2) — never parallel rules.  |
+| `PermissionService`          | Manages user-specific overrides (`user_page_permissions`), validates against catalog, audits. |
+| `UserPagePermission`         | Model over `user_page_permissions`; module lists are **derived from the catalog** (§6).       |
+| `config/permissions.php`     | **The permission catalog — single source of truth** (§6).                                     |
+| `config/authz_allowlist.php` | Reviewed allowlist of permission-less (authenticated-only/public) routes (§10).               |
+| Frontend `useAuth().can()`   | UX visibility only — never a security boundary (§12).                                         |
 
 ---
 
@@ -81,7 +81,7 @@ The engine **always** receives an authenticated **user id** (or `null` = "sessio
 2. If `$userId` is the **acting session user** → session role may be used.
 3. If `$userId` refers to a **different user** → that user's **target role is loaded from the database**. The acting user's role must never authorize a different user id (regression-locked by tests).
 
-`getAllEffectivePermissions($targetUserId)` resolves the *target* role from the DB — not the acting admin's session role (F-04 fixed).
+`getAllEffectivePermissions($targetUserId)` resolves the _target_ role from the DB — not the acting admin's session role (F-04 fixed).
 
 ### 3.2 Service lifecycle
 
@@ -116,11 +116,11 @@ Thin conveniences wired to the same engine. Repaired so they never call `new Aut
 
 ### 4.3 Hardcoded role checks — classification
 
-| Class | Meaning | Handling |
-|---|---|---|
+| Class             | Meaning                                      | Handling                                                                   |
+| ----------------- | -------------------------------------------- | -------------------------------------------------------------------------- |
 | **A. Permission** | "only HR manager may create financial years" | Converted to catalog permissions where broken; new checks use permissions. |
-| **B. Data scope** | "dept head sees only their department" | **Reusable scope policies** (`OrgScope`, per-module policies) — §11. |
-| **C. Workflow** | "dept head is the first leave approver" | Legitimate business logic — left intact. |
+| **B. Data scope** | "dept head sees only their department"       | **Reusable scope policies** (`OrgScope`, per-module policies) — §11.       |
+| **C. Workflow**   | "dept head is the first leave approver"      | Legitimate business logic — left intact.                                   |
 
 The leave approval chain stays workflow (class C).
 ---
@@ -150,10 +150,10 @@ Stored in `user_page_permissions` (key: `user_id` + `module` + `action`, unique 
 
 ### 7.1 Values and hierarchy
 
-| Override | Effect |
-|---|---|
-| `allow` | Grants the permission regardless of role |
-| `deny` | Revokes the permission regardless of role |
+| Override | Effect                                         |
+| -------- | ---------------------------------------------- |
+| `allow`  | Grants the permission regardless of role       |
+| `deny`   | Revokes the permission regardless of role      |
 | (no row) | **INHERIT** — falls through to role permission |
 
 Resolution order (documented and locked by tests):
@@ -204,37 +204,38 @@ $router->add('GET', '/employees', EmployeeController::class, 'index', [], 'emplo
 
 ### 10.1 Authorization matrix (key routes)
 
-| Route | Method | Permission | Data Scope |
-|---|---|---|---|
-| `/auth/login`, `/auth/logout` | POST | `auth` (public / self) | n/a |
-| `/auth/user` | GET | authenticated-only (self) | own record |
-| `/employees` | GET | `employees:view` | organizational-wide (scope-aware via `EmployeePolicy`/OrgScope) |
-| `/employees` | POST | `employees:create` | organizational |
-| `/employees/{id}` | PUT | `employees:edit` | scope + IDOR check inside controller |
-| `/employees/{id}` | DELETE | `employees:delete` | scope + IDOR check |
-| `/departments` | GET | `departments:view` | organizational |
-| `/attendance/**` records | GET | `attendance:view` / `attendance:manage` | scope (own vs unit) |
-| `/attendance/clock-in|out` | POST | authenticated-only (self) | own record |
-| `/leave` (applications) | GET/POST | `leave:view` / `leave:apply` | own records |
-| `/leave/{id}/approve|reject` | POST | `leave:approve` / `leave:reject` | approval scope (workflow) + IDOR check |
-| `/leave/manage` | GET | `leave:manage` | approval scope |
-| `/leave/roster/**` | GET/POST/PUT/DELETE | `leave:roster` (Phase 10: dedicated HR-only permission; `/leave/roster/financial-years` stays `leave:view` for self-service pages) | HR-wide |
-| `/reports/...` | GET | `reports:view` | scope-aware |
-| `/permissions/roles` | GET | `permission_overrides:view` | n/a |
-| `/permissions/users/{id}` | GET | `permission_overrides:view` | target user |
-| `/permissions/users/{id}/overrides` | POST | `permission_overrides:manage` | protected (no self/SA target) |
-| `/permissions/users/{id}/overrides` | DELETE | `permission_overrides:manage` | protected |
-| `/meetings` CRUD | GET/POST/PUT/DELETE | `meetings:view/create/edit/delete` | scope (invitee/owner) |
-| `/financial-year` | name/CRUD | `financial_year:view/create/edit` | organizational |
-| `/holidays` | CRUD | `holidays:view/create/edit/delete` | organizational |
-| `/strategy/**` | CRUD | `strategic_plan` / `performance_contract` / `workplan` / `kpi` / `sectional_objective` (`view`/`manage`) | OrgScope narrowed |
+| Route                               | Method              | Permission                                                                                                                         | Data Scope                                                      |
+| ----------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `/auth/login`, `/auth/logout`       | POST                | `auth` (public / self)                                                                                                             | n/a                                                             |
+| `/auth/user`                        | GET                 | authenticated-only (self)                                                                                                          | own record                                                      |
+| `/employees`                        | GET                 | `employees:view`                                                                                                                   | organizational-wide (scope-aware via `EmployeePolicy`/OrgScope) |
+| `/employees`                        | POST                | `employees:create`                                                                                                                 | organizational                                                  |
+| `/employees/{id}`                   | PUT                 | `employees:edit`                                                                                                                   | scope + IDOR check inside controller                            |
+| `/employees/{id}`                   | DELETE              | `employees:delete`                                                                                                                 | scope + IDOR check                                              |
+| `/departments`                      | GET                 | `departments:view`                                                                                                                 | organizational                                                  |
+| `/attendance/**` records            | GET                 | `attendance:view` / `attendance:manage`                                                                                            | scope (own vs unit)                                             |
+| `/attendance/clock-in               | out`                | POST                                                                                                                               | authenticated-only (self)                                       | own record                             |
+| `/leave` (applications)             | GET/POST            | `leave:view` / `leave:apply`                                                                                                       | own records                                                     |
+| `/leave/{id}/approve                | reject`             | POST                                                                                                                               | `leave:approve` / `leave:reject`                                | approval scope (workflow) + IDOR check |
+| `/leave/manage`                     | GET                 | `leave:manage`                                                                                                                     | approval scope                                                  |
+| `/leave/roster/**`                  | GET/POST/PUT/DELETE | `leave:roster` (Phase 10: dedicated HR-only permission; `/leave/roster/financial-years` stays `leave:view` for self-service pages) | HR-wide                                                         |
+| `/reports/...`                      | GET                 | `reports:view`                                                                                                                     | scope-aware                                                     |
+| `/permissions/roles`                | GET                 | `permission_overrides:view`                                                                                                        | n/a                                                             |
+| `/permissions/users/{id}`           | GET                 | `permission_overrides:view`                                                                                                        | target user                                                     |
+| `/permissions/users/{id}/overrides` | POST                | `permission_overrides:manage`                                                                                                      | protected (no self/SA target)                                   |
+| `/permissions/users/{id}/overrides` | DELETE              | `permission_overrides:manage`                                                                                                      | protected                                                       |
+| `/meetings` CRUD                    | GET/POST/PUT/DELETE | `meetings:view/create/edit/delete`                                                                                                 | scope (invitee/owner)                                           |
+| `/financial-year`                   | name/CRUD           | `financial_year:view/create/edit`                                                                                                  | organizational                                                  |
+| `/holidays`                         | CRUD                | `holidays:view/create/edit/delete`                                                                                                 | organizational                                                  |
+| `/strategy/**`                      | CRUD                | `strategic_plan` / `performance_contract` / `workplan` / `kpi` / `sectional_objective` (`view`/`manage`)                           | OrgScope narrowed                                               |
 
 > The full machine-checked matrix is enforced by `RoutePermissionMapTest` against the live `api.php` route table.
+
 ---
 
 ## 11. Data Scope (Separate From Permission)
 
-Permission answers *"can this user perform action X?"*; **scope** answers *"on which records?"*. The two are never mixed in the same check.
+Permission answers _"can this user perform action X?"_; **scope** answers _"on which records?"_. The two are never mixed in the same check.
 
 ### 11.1 Reusable scope policy
 
@@ -244,17 +245,17 @@ Permission answers *"can this user perform action X?"*; **scope** answers *"on w
 
 ### 11.2 Organizational roles → scope (documented)
 
-| Role | Scope |
-|---|---|
-| `super_admin` | Organization-wide |
-| `hr_manager` | Organization-wide |
+| Role                | Scope                         |
+| ------------------- | ----------------------------- |
+| `super_admin`       | Organization-wide             |
+| `hr_manager`        | Organization-wide             |
 | `managing_director` | Organization-wide (oversight) |
-| `dept_head` | Department |
-| `section_head` | Section |
-| `sub_section_head` | Sub-section |
-| `manager` | Unit / own |
-| `officer` | Own / assigned |
-| `employee` | Own records only |
+| `dept_head`         | Department                    |
+| `section_head`      | Section                       |
+| `sub_section_head`  | Sub-section                   |
+| `manager`           | Unit / own                    |
+| `officer`           | Own / assigned                |
+| `employee`          | Own records only              |
 
 ---
 
@@ -294,12 +295,12 @@ Renames/removals: perform **catalog-first**, then migrate `role_permissions`/`us
 
 `backend/tests/Unit/Authorization/`:
 
-| File | Locks |
-|---|---|
+| File                           | Locks                                                                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
 | `AuthorizationServiceTest.php` | resolution order, overrides, cache invalidation, super-admin policy, profile exception, target-role resolution, effective sets |
-| `PrivilegeEscalationTest.php` | self-override ban, SA-target ban, catalog validation, role-assignment guards |
-| `RoutePermissionMapTest.php` | every route mapped or allowlisted, catalog integrity, middleware never reads request params, admin endpoints gated |
-| `PermissionCatalogTest.php` | catalog structure, grantable modules derivation, DB drift, seed coverage, no non-catalog checks |
+| `PrivilegeEscalationTest.php`  | self-override ban, SA-target ban, catalog validation, role-assignment guards                                                   |
+| `RoutePermissionMapTest.php`   | every route mapped or allowlisted, catalog integrity, middleware never reads request params, admin endpoints gated             |
+| `PermissionCatalogTest.php`    | catalog structure, grantable modules derivation, DB drift, seed coverage, no non-catalog checks                                |
 
 Run: `php vendor/bin/phpunit --testsuite Unit --filter Authorization`
 
@@ -317,7 +318,7 @@ Run: `php vendor/bin/phpunit --testsuite Unit --filter Authorization`
 
 The **default role access matrix** documented in this phase (requirements Section 4)
 is applied deterministically by migration  38_role_permission_matrix.sql
-(re-runnable — 
+(re-runnable —
 un_migration_038.php always reconciles to the current matrix),
 and locked by ackend/tests/Unit/Authorization/RolePermissionMatrixTest.php.
 
@@ -330,8 +331,8 @@ Highlights on top of everything above:
   sole exception and is seeded to **ALL roles** (own preferences only — the
   underlying APIs are authenticated-only self-service).
 - **Settings API closure:** the system settings endpoints are gated dmin:view /
-  dmin:manage. Migration 038 revoked the hr_manager seeds for dmin:*,
-  permission_overrides:* and users:* (explicit 0 rows) so HR can no longer
+  dmin:manage. Migration 038 revoked the hr_manager seeds for dmin:_,
+  permission_overrides:_ and users:* (explicit 0 rows) so HR can no longer
   read/mutate system settings or administer permissions/users directly, closing
   the previous Settings-API bypass. Permissions remain per-user overridable.
 - **Officer/Employee pruning (Section 4):** non-manager roles hold only
@@ -342,21 +343,21 @@ Highlights on top of everything above:
   **leave:roster** permission (no longer coupled to leave:manage, which heads
   need for scoped Leave Management). Sidebar, page registry and backend route
   gates all enforce the same permission.
-- **Attendance data scope:** ttendance:view opens the page; *which* records a
+- **Attendance data scope:** ttendance:view opens the page; _which_ records a
   caller sees is decided by OrgScope::attendanceWhere() /
   ttendanceEmployeeAllowed() — own (officer/employee), own unit (heads),
   org-wide (HR/super admin/MD). The target identity is always derived from the
   session, never request data.
 - **Permission refresh (Section 31):** AuthContext refreshes /auth/user
   permissions on mount, window focus / tab visibility, a 5-minute interval, and
-  exposes 
-efreshPermissions() for callers that hit a 403.
+  exposes
+  efreshPermissions() for callers that hit a 403.
 - **Auditing (Section 32):** denied attempts against the settings /
   permission_overrides modules are written to the audit trail with who/what/
   when (path only — never query strings or payloads).
 - **Hardcoded role checks removed (Section 26):** isManager()/MANAGER_ROLES,
-  FULL_FILTER_ROLES, 
-ole === 'hr_manager' etc. were replaced by centralized
+  FULL_FILTER_ROLES,
+  ole === 'hr_manager' etc. were replaced by centralized
   can(module, action) checks in ManageLeaveLayout, LeaveProfile,
   AppraisalCycles and the Sidebar. The frontend Page Permission Registry
   (rontend/src/config/pagePermissions.jsx) is the single source for URLs ->
@@ -384,11 +385,11 @@ test results are in **docs/PHASE6_RBAC_AUDIT_REPORT.md**.
 Business-rule correction: Employees, Roster and Reports are restricted HR
 administrative modules. Default baseline:
 
-| Module     | Officer | Sub-section Head | Section Head | Dept Head | HR Manager | Managing Director | Super Admin |
-|------------|---------|------------------|--------------|-----------|------------|-------------------|-------------|
-| Employees  | DENY    | DENY             | DENY         | DENY      | ALLOW      | DENY              | ALLOW       |
-| Roster     | DENY    | DENY             | DENY         | DENY      | ALLOW      | DENY              | ALLOW       |
-| Reports    | DENY    | DENY             | DENY         | DENY      | ALLOW      | ALLOW (see 17.3)  | ALLOW       |
+| Module    | Officer | Sub-section Head | Section Head | Dept Head | HR Manager | Managing Director | Super Admin |
+| --------- | ------- | ---------------- | ------------ | --------- | ---------- | ----------------- | ----------- |
+| Employees | DENY    | DENY             | DENY         | DENY      | ALLOW      | DENY              | ALLOW       |
+| Roster    | DENY    | DENY             | DENY         | DENY      | ALLOW      | DENY              | ALLOW       |
+| Reports   | DENY    | DENY             | DENY         | DENY      | ALLOW      | ALLOW (see 17.3)  | ALLOW       |
 
 - The legacy migration-004 employees/reports seeds for the three head roles and
   the Phase-6 MD reconciliation grants are flipped to explicit

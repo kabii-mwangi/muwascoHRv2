@@ -152,12 +152,14 @@ $users = $qb
 ### Implementation Details
 
 #### Eagerly Loaded Components
+
 - Login
 - DataProtectionConsent
 - Dashboard
 - Settings components (small, frequently used)
 
 #### Lazy Loaded Components
+
 - All employee pages
 - All leave pages
 - All HR admin pages
@@ -172,11 +174,14 @@ $users = $qb
 const Employees = lazy(() => import("./pages/employee/Employees"));
 
 // Using with Suspense
-<Route path="employees" element={
-  <Suspense fallback={<PageLoader />}>
-    <Employees />
-  </Suspense>
-} />
+<Route
+  path="employees"
+  element={
+    <Suspense fallback={<PageLoader />}>
+      <Employees />
+    </Suspense>
+  }
+/>;
 ```
 
 ---
@@ -184,11 +189,13 @@ const Employees = lazy(() => import("./pages/employee/Employees"));
 ## Test Results
 
 ### Backend Tests
+
 - **Total**: 270 tests
 - **Passed**: 269
 - **Skipped**: 1 (integration test placeholder)
 
 ### Frontend Tests
+
 - **Total**: 80 tests
 - **Passed**: 80
 - **Files**: 12 test files

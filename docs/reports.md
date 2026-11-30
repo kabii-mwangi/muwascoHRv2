@@ -6,13 +6,13 @@
 
 Two dedicated report engines (Attendance and Leave) plus a generic export endpoint. All report endpoints are **read-only**, parameterised (department / employee / date range) and paginated; each module exposes its own `export` endpoint and the generic `GET /reports/{type}/export/{format}` route handles file downloads.
 
-| | |
-|---|---|
-| Controllers | `Reports\AttendanceReportController`, `Reports\LeaveReportController`, `ReportController` (generic export) |
-| Services | `LeaveReportQueryService`, `LeaveReportAnalyticsService`, `LeaveReportStatisticsService`, `LeaveReportExportService` (leave); the attendance query service underpins `AttendanceReportController` |
-| Index support | migration 032 (leave report indexes), 033 (attendance report indexes) |
-| Tests | `backend/tests/LeaveReportQueryServiceTest.php`, `backend/tests/AttendanceReportQueryServiceTest.php`; frontend `AttendanceReport.test.jsx`, `LeaveReports.test.jsx`, `Reports.test.jsx` |
-| Docs of record | also see [attendance.md](attendance.md) and [leave.md](leave.md) |
+|                |                                                                                                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Controllers    | `Reports\AttendanceReportController`, `Reports\LeaveReportController`, `ReportController` (generic export)                                                                                        |
+| Services       | `LeaveReportQueryService`, `LeaveReportAnalyticsService`, `LeaveReportStatisticsService`, `LeaveReportExportService` (leave); the attendance query service underpins `AttendanceReportController` |
+| Index support  | migration 032 (leave report indexes), 033 (attendance report indexes)                                                                                                                             |
+| Tests          | `backend/tests/LeaveReportQueryServiceTest.php`, `backend/tests/AttendanceReportQueryServiceTest.php`; frontend `AttendanceReport.test.jsx`, `LeaveReports.test.jsx`, `Reports.test.jsx`          |
+| Docs of record | also see [attendance.md](attendance.md) and [leave.md](leave.md)                                                                                                                                  |
 
 ## Attendance reports (12 endpoints)
 

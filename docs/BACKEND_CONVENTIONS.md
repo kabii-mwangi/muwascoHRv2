@@ -47,20 +47,20 @@ Rules of thumb:
 
 ## 2. Where should new code go?
 
-| Need | Location |
-|---|---|
-| New endpoint | Route in `api.php` (+ permission metadata), action in the module's controller |
-| New business rule | Service method (never controller, never validator) |
-| Input shape/format validation | `App\Validators\*Validator` (shape only) via `BaseController::validateRequest()` |
-| Business validation (balance, conflict, uniqueness, scope) | Service layer (throws or returns structured result) |
-| Authorization decision | Route metadata + `BaseController::requirePermission()`; engine: `App\Helpers\AuthorizationService` |
-| Complex/reused query | Repository method |
-| Simple CRUD | Model (`App\Models\*`) |
-| Audit event | `\App\Services\AuditService::getInstance()->log(...)` — called from services, not controllers |
-| Notification | `App\Services\Notification\*` channel services |
-| Response | `$this->success(...)` / `$this->error(...)` (BaseController) — never raw `echo json_encode` |
-| Env-dependent config | `backend/config/*.php` + `config('dot.key')` — never hardcoded values |
-| One-off data fixes | `scripts/` (temporary, deleted after use) |
+| Need                                                       | Location                                                                                           |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| New endpoint                                               | Route in `api.php` (+ permission metadata), action in the module's controller                      |
+| New business rule                                          | Service method (never controller, never validator)                                                 |
+| Input shape/format validation                              | `App\Validators\*Validator` (shape only) via `BaseController::validateRequest()`                   |
+| Business validation (balance, conflict, uniqueness, scope) | Service layer (throws or returns structured result)                                                |
+| Authorization decision                                     | Route metadata + `BaseController::requirePermission()`; engine: `App\Helpers\AuthorizationService` |
+| Complex/reused query                                       | Repository method                                                                                  |
+| Simple CRUD                                                | Model (`App\Models\*`)                                                                             |
+| Audit event                                                | `\App\Services\AuditService::getInstance()->log(...)` — called from services, not controllers      |
+| Notification                                               | `App\Services\Notification\*` channel services                                                     |
+| Response                                                   | `$this->success(...)` / `$this->error(...)` (BaseController) — never raw `echo json_encode`        |
+| Env-dependent config                                       | `backend/config/*.php` + `config('dot.key')` — never hardcoded values                              |
+| One-off data fixes                                         | `scripts/` (temporary, deleted after use)                                                          |
 
 ## 3. Response envelope (single source of truth)
 
@@ -68,7 +68,7 @@ Rules of thumb:
 
 - Success: `{ "success": true, "message": "...", "data": ... }` (HTTP 2xx)
 - Failure: `{ "success": false, "message": "...", "error": { "code": "...",
-  "request_id": "...", "reference": "...", "details": {...} } }` (HTTP 4xx/5xx)
+"request_id": "...", "reference": "...", "details": {...} } }` (HTTP 4xx/5xx)
 - `X-Request-ID` is always attached for log correlation.
 - Validation failures: HTTP 422, code `VALIDATION_ERROR`, `details` maps
   field => message; `message` is the first field error.
@@ -131,6 +131,7 @@ eventual are sent after the transaction commits (or via the cron scripts in
 - Laravel-style vendor skeletons in `vendor/laravel` and
   `backend/app/Console` remain unused (documented in
   `backend/_legacy/README.md`); do not build on them.
+
 ### 8.1 Phase 5 update (authoritative — supersedes the list above where they overlap)
 
 Resolved in Phase 5 (see `PHASE5_REPORT.md`):
@@ -145,7 +146,7 @@ Resolved in Phase 5 (see `PHASE5_REPORT.md`):
 - Leave roster writes moved to `Services/Leave/LeaveRosterService` with
   July→June month validation (422 `INVALID_ROSTER_MONTH`) and audit.
 - Financial-year resolution centralized: `FinancialYearService::
-  resolveCurrentFinancialYearId()` / `yearIdForDate()` — never write a new
+resolveCurrentFinancialYearId()` / `yearIdForDate()` — never write a new
   "current FY" query.
 - Stale-schema artifacts removed: `Models/Attendance.php`,
   `Services/AttendanceService.php` (+ interface), `Validators/AttendanceValidator.php`.
@@ -173,4 +174,3 @@ Still open (deferred deliberately — tracked in `PHASE5_REPORT.md` §10):
   (cosmetic; keep a compatibility alias).
 - `leave_applications.id` allocated via `MAX(id)+1` (concurrency collision risk).
 - Leave email templates have no send-site yet (recipient decision pending).
-

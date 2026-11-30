@@ -6,13 +6,13 @@
 
 The Meetings module lets HR and authorised managers create meetings, invite employees, collect RSVPs, mark attendance, and hand off to the [Meeting Minutes](meeting-minutes.md) module for the official record.
 
-| | |
-|---|---|
-| Controllers | `App\Controllers\Meeting\MeetingController`, `App\Controllers\Meeting\MeetingMinutesController` |
-| Services | `MeetingService`, `MeetingMinutesService` |
-| Repositories | `MeetingRepository`, `MeetingMinutesRepository` |
-| Tables | `meetings`, `meeting_invitations` (migrations 016 / 017), `meeting_minutes` + 4 child tables (migration 034) |
-| Frontend | `frontend/src/pages/meetings/` — `CreateMeeting.tsx`, `MyMeetings.tsx`, `MeetingsDashboard.tsx`, `MeetingMinutesModal.tsx` |
+|              |                                                                                                                            |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Controllers  | `App\Controllers\Meeting\MeetingController`, `App\Controllers\Meeting\MeetingMinutesController`                            |
+| Services     | `MeetingService`, `MeetingMinutesService`                                                                                  |
+| Repositories | `MeetingRepository`, `MeetingMinutesRepository`                                                                            |
+| Tables       | `meetings`, `meeting_invitations` (migrations 016 / 017), `meeting_minutes` + 4 child tables (migration 034)               |
+| Frontend     | `frontend/src/pages/meetings/` — `CreateMeeting.tsx`, `MyMeetings.tsx`, `MeetingsDashboard.tsx`, `MeetingMinutesModal.tsx` |
 
 ## How a meeting flows
 
@@ -24,15 +24,15 @@ The Meetings module lets HR and authorised managers create meetings, invite empl
 
 ## Roles & permissions (server-enforced)
 
-| Action | Who |
-|---|---|
-| Create / edit / cancel meetings | HR Manager, Super Admin |
-| Invite / remove participants | HR Manager, Super Admin |
-| Mark attendance | HR Manager, Super Admin |
-| Respond to own invitation | The invited employee only |
-| View own meetings | Any authenticated user |
-| Draft / publish / reopen minutes | HR Manager, Super Admin |
-| View published minutes | Participants who **accepted** the invitation, plus HR |
+| Action                           | Who                                                   |
+| -------------------------------- | ----------------------------------------------------- |
+| Create / edit / cancel meetings  | HR Manager, Super Admin                               |
+| Invite / remove participants     | HR Manager, Super Admin                               |
+| Mark attendance                  | HR Manager, Super Admin                               |
+| Respond to own invitation        | The invited employee only                             |
+| View own meetings                | Any authenticated user                                |
+| Draft / publish / reopen minutes | HR Manager, Super Admin                               |
+| View published minutes           | Participants who **accepted** the invitation, plus HR |
 
 All checks run server-side through the hybrid RBAC system (`role_permissions` + `user_page_permissions` overrides). The frontend only hides controls for UX — it never grants access.
 
@@ -40,30 +40,30 @@ All checks run server-side through the hybrid RBAC system (`role_permissions` + 
 
 All routes below are registered in `api.php` and auth-protected (JWT bearer). Authoritative list: `API_REFERENCE.md`.
 
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/meetings` | Paginated, filterable meeting list (rows carry minutes flags for UI gating) |
-| POST | `/meetings` | Create meeting (+ invitations) |
-| GET | `/meetings/{id}` | Meeting detail incl. invitations |
-| PUT | `/meetings/{id}` | Update meeting |
-| DELETE | `/meetings/{id}` | Delete meeting |
-| POST | `/meetings/{id}/cancel` | Cancel a scheduled meeting |
-| GET | `/meetings/{id}/participants` | Participants with response + attendance status (names resolved server-side) |
-| POST | `/meetings/{id}/participants` | Add participant |
-| DELETE | `/meetings/{id}/participants/{employeeId}` | Remove participant |
-| POST | `/meetings/{id}/confirm` | Invitee accepts (session identity) |
-| POST | `/meetings/{id}/decline` | Invitee declines (session identity) |
-| POST | `/meetings/{id}/attendance` | HR marks participant attendance |
-| GET | `/meetings/{id}/minutes/status` | Minutes flags: exists / status / version / can_* |
-| GET | `/meetings/{id}/minutes` | View minutes (permission- & invitation-gated) |
-| POST | `/meetings/{id}/minutes` | Create draft minutes |
-| PUT | `/meetings/{id}/minutes` | Update draft (or publish with `publish: true`) |
-| POST | `/meetings/{id}/minutes/publish` | Publish minutes |
-| POST | `/meetings/{id}/minutes/reopen` | Reopen published minutes (reason required) |
-| GET | `/meetings/{id}/minutes/options` | Employees + departments for minutes pickers |
-| GET | `/my-meetings` | Current user's invitations grouped by tab |
-| GET | `/meetings/stats` | Dashboard counters |
-| GET | `/meetings/eligible-employees` | Invitee picker source |
+| Method | Path                                       | Purpose                                                                     |
+| ------ | ------------------------------------------ | --------------------------------------------------------------------------- |
+| GET    | `/meetings`                                | Paginated, filterable meeting list (rows carry minutes flags for UI gating) |
+| POST   | `/meetings`                                | Create meeting (+ invitations)                                              |
+| GET    | `/meetings/{id}`                           | Meeting detail incl. invitations                                            |
+| PUT    | `/meetings/{id}`                           | Update meeting                                                              |
+| DELETE | `/meetings/{id}`                           | Delete meeting                                                              |
+| POST   | `/meetings/{id}/cancel`                    | Cancel a scheduled meeting                                                  |
+| GET    | `/meetings/{id}/participants`              | Participants with response + attendance status (names resolved server-side) |
+| POST   | `/meetings/{id}/participants`              | Add participant                                                             |
+| DELETE | `/meetings/{id}/participants/{employeeId}` | Remove participant                                                          |
+| POST   | `/meetings/{id}/confirm`                   | Invitee accepts (session identity)                                          |
+| POST   | `/meetings/{id}/decline`                   | Invitee declines (session identity)                                         |
+| POST   | `/meetings/{id}/attendance`                | HR marks participant attendance                                             |
+| GET    | `/meetings/{id}/minutes/status`            | Minutes flags: exists / status / version / can_*                            |
+| GET    | `/meetings/{id}/minutes`                   | View minutes (permission- & invitation-gated)                               |
+| POST   | `/meetings/{id}/minutes`                   | Create draft minutes                                                        |
+| PUT    | `/meetings/{id}/minutes`                   | Update draft (or publish with `publish: true`)                              |
+| POST   | `/meetings/{id}/minutes/publish`           | Publish minutes                                                             |
+| POST   | `/meetings/{id}/minutes/reopen`            | Reopen published minutes (reason required)                                  |
+| GET    | `/meetings/{id}/minutes/options`           | Employees + departments for minutes pickers                                 |
+| GET    | `/my-meetings`                             | Current user's invitations grouped by tab                                   |
+| GET    | `/meetings/stats`                          | Dashboard counters                                                          |
+| GET    | `/meetings/eligible-employees`             | Invitee picker source                                                       |
 
 ## Frontend behaviour
 
@@ -82,7 +82,6 @@ Invitation, response and cancellation events emit notifications via the Notifica
 - QR check-in exists as an invitation type without a standalone kiosk flow.
 - Minutes permissions are module-level, not per-meeting delegates.
 
-
 ## Phase 5 update (lifecycle + attendee security)
 
 - Lifecycle rules documented and enforced via `Services/MeetingRules`:
@@ -96,4 +95,3 @@ Invitation, response and cancellation events emit notifications via the Notifica
 - Minutes visibility rule unchanged: published minutes are visible only to
   `meetings:manage` holders or invitees with `response_status = accepted`.
 - Unit tests: `backend/tests/Unit/Services/Meetings/MeetingRulesTest.php`.
-

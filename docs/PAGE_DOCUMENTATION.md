@@ -30,6 +30,7 @@ This document provides detailed documentation for all application pages, organiz
 Located in `frontend/src/pages/auth/`
 
 #### Login (`Login.jsx`)
+
 - **Purpose**: User authentication entry point
 - **Features**:
   - Email/password login form
@@ -39,6 +40,7 @@ Located in `frontend/src/pages/auth/`
 - **Dependencies**: `AuthContext`, `Logo` component, `lucide-react` icons
 
 #### Data Protection Consent (`DataProtectionConsent.tsx`)
+
 - **Purpose**: GDPR/data protection consent form for new employees
 - **Features**:
   - Employee ID verification
@@ -52,6 +54,7 @@ Located in `frontend/src/pages/auth/`
 Located in `frontend/src/pages/employee/`
 
 #### Employees (`Employees.jsx`)
+
 - **Purpose**: List and manage all employees
 - **Features**:
   - Paginated employee table
@@ -61,6 +64,7 @@ Located in `frontend/src/pages/employee/`
 - **Dependencies**: `api` client, `EmployeeTabs` component, UI components
 
 #### Employee Profile (`EmployeeProfile.jsx`)
+
 - **Purpose**: View detailed employee profile
 - **Features**:
   - Employee personal information display
@@ -70,6 +74,7 @@ Located in `frontend/src/pages/employee/`
 - **Dependencies**: `api` client, `EmployeeTabs` component, UI components
 
 #### Employee Form (`EmployeeForm.tsx`)
+
 - **Purpose**: Create and edit employee records
 - **Features**:
   - Form with validation
@@ -79,6 +84,7 @@ Located in `frontend/src/pages/employee/`
 - **Dependencies**: `api` client, `EmployeeTabs` component, UI components
 
 #### Profile (`Profile.tsx`)
+
 - **Purpose**: User's own profile management
 - **Features**:
   - View and edit personal profile
@@ -92,6 +98,7 @@ Located in `frontend/src/pages/employee/`
 Located in `frontend/src/pages/leave/`
 
 #### Leave (`Leave.jsx`)
+
 - **Purpose**: Main leave management dashboard
 - **Features**:
   - Leave balance overview
@@ -101,6 +108,7 @@ Located in `frontend/src/pages/leave/`
 - **Dependencies**: `api` client, UI components, `lucide-react` icons
 
 #### Leave Application (`LeaveApplication.jsx`)
+
 - **Purpose**: Submit new leave applications
 - **Features**:
   - Leave type selection
@@ -111,6 +119,7 @@ Located in `frontend/src/pages/leave/`
 - **Dependencies**: `AuthContext`, `api` client, UI components, `lucide-react` icons
 
 #### Leave Roster (`LeaveRoster.jsx`)
+
 - **Purpose**: View leave roster and scheduling
 - **Features**:
   - Month-based navigation
@@ -121,6 +130,7 @@ Located in `frontend/src/pages/leave/`
 - **Dependencies**: `api` client, leave components, `leaveConstants`, `lucide-react` icons
 
 #### Leave Oversight (`LeaveOversight.jsx`)
+
 - **Purpose**: HR oversight of leave applications
 - **Features**:
   - Leave statistics dashboard
@@ -131,6 +141,7 @@ Located in `frontend/src/pages/leave/`
 - **Dependencies**: `api` client, leave components, `leaveConstants`, `lucide-react` icons
 
 #### Manage Leave Layout (`ManageLeaveLayout.jsx`)
+
 - **Purpose**: Layout wrapper for managing leave applications
 - **Features**:
   - Tab-based navigation (Pending, Approved, Rejected)
@@ -139,6 +150,7 @@ Located in `frontend/src/pages/leave/`
 - **Dependencies**: `AuthContext`, `api` client, UI components, `lucide-react` icons
 
 #### Manage Leave Pending Tab (`ManageLeavePendingTab.jsx`)
+
 - **Purpose**: View and manage pending leave applications
 - **Features**:
   - List of pending applications
@@ -148,6 +160,7 @@ Located in `frontend/src/pages/leave/`
 - **Dependencies**: `api` client, `leaveManageShared.jsx`, UI components, `lucide-react` icons
 
 #### Manage Leave Approved Tab (`ManageLeaveApprovedTab.jsx`)
+
 - **Purpose**: View approved leave applications
 - **Features**:
   - List of approved applications
@@ -157,6 +170,7 @@ Located in `frontend/src/pages/leave/`
 - **Dependencies**: `api` client, `leaveManageShared.jsx`, UI components, `lucide-react` icons
 
 #### Manage Leave Rejected Tab (`ManageLeaveRejectedTab.jsx`)
+
 - **Purpose**: View rejected leave applications
 - **Features**:
   - List of rejected applications
@@ -165,6 +179,7 @@ Located in `frontend/src/pages/leave/`
 - **Dependencies**: `api` client, `leaveManageShared.jsx`, UI components, `lucide-react` icons
 
 #### Leave Manage Shared (`leaveManageShared.jsx`)
+
 - **Purpose**: Shared utilities for Manage Leave tabs
 - **Features**:
   - Badge class helpers
@@ -179,6 +194,7 @@ Located in `frontend/src/pages/leave/`
 Located in `frontend/src/pages/hr-admin/`
 
 #### Financial Year (`FinancialYear.jsx`)
+
 - **Purpose**: Manage financial years and leave allocations
 - **Features**:
   - Financial year status cards
@@ -188,6 +204,7 @@ Located in `frontend/src/pages/hr-admin/`
 - **Dependencies**: `financialYearService`, financial-year components, `lucide-react` icons
 
 #### Consent (`Consent.tsx`)
+
 - **Purpose**: HR consent management dashboard
 - **Features**:
   - Consent status overview
@@ -197,6 +214,7 @@ Located in `frontend/src/pages/hr-admin/`
 - **Dependencies**: `consentService`, UI components, `lucide-react` icons
 
 #### Holidays (`Holidays.jsx`)
+
 - **Purpose**: Manage company holidays
 - **Features**:
   - Holiday list with search
@@ -210,6 +228,7 @@ Located in `frontend/src/pages/hr-admin/`
 Located in `frontend/src/pages/meetings/`
 
 #### Meetings Dashboard (`MeetingsDashboard.tsx`)
+
 - **Purpose**: Overview of all meetings
 - **Features**:
   - Meeting list with status
@@ -219,6 +238,7 @@ Located in `frontend/src/pages/meetings/`
 - **Dependencies**: `api` client, UI components, `lucide-react` icons
 
 #### Create Meeting (`CreateMeeting.tsx`)
+
 - **Purpose**: Create and edit meetings
 - **Features**:
   - Meeting form with validation
@@ -229,6 +249,7 @@ Located in `frontend/src/pages/meetings/`
 - **Dependencies**: `api` client, UI components, `lucide-react` icons
 
 #### My Meetings (`MyMeetings.tsx`)
+
 - **Purpose**: View meetings assigned to the current user
 - **Features**:
   - Personal meeting list
@@ -242,6 +263,7 @@ Located in `frontend/src/pages/meetings/`
 Located in `frontend/src/pages/settings/`
 
 #### Admin (`Admin.tsx`)
+
 - **Purpose**: Admin panel for system management
 - **Features**:
   - Financial year management
@@ -250,6 +272,7 @@ Located in `frontend/src/pages/settings/`
 - **Dependencies**: `api/client`, UI components, `lucide-react` icons
 
 #### Users (`frontend/src/components/settings/SettingsUsersTab.jsx`)
+
 - **Purpose**: Manage system users — the routed `/settings/users` tab (the old
   duplicate `pages/settings/Users.jsx` was removed as dead code; nothing imported it)
 - **Features**:
@@ -260,6 +283,7 @@ Located in `frontend/src/pages/settings/`
 - **Dependencies**: `api` client, `PermissionGate`, UI components, `lucide-react` icons
 
 #### Audit (`Audit.tsx`)
+
 - **Purpose**: Audit log viewer
 - **Features**:
   - Audit log table
@@ -273,6 +297,7 @@ Located in `frontend/src/pages/settings/`
 Located in `frontend/src/pages/`
 
 #### Dashboard (`Dashboard.tsx`)
+
 - **Purpose**: Main application dashboard
 - **Features**:
   - Quick stats overview
@@ -283,6 +308,7 @@ Located in `frontend/src/pages/`
 - **Dependencies**: `api` client, `geolocation` utilities, UI components, `lucide-react` icons
 
 #### Departments (`Departments.jsx`)
+
 - **Purpose**: Manage organizational departments
 - **Features**:
   - Department list
@@ -291,6 +317,7 @@ Located in `frontend/src/pages/`
 - **Dependencies**: `api` client, UI components, `lucide-react` icons
 
 #### Attendance (`Attendance.jsx`)
+
 - **Purpose**: View and manage attendance records
 - **Features**:
   - Attendance table with pagination
@@ -300,6 +327,7 @@ Located in `frontend/src/pages/`
 - **Dependencies**: `api` client, UI components, `lucide-react` icons
 
 #### Attendance Dashboard (`pages/attendance/AttendanceDashboard.jsx`)
+
 - **Purpose**: Organisation-wide attendance monitoring for HR/authorised management (route `/attendance/dashboard`; sidebar: Attendance → Attendance Dashboard)
 - **Features**:
   - Interactive summary cards (Total Employees, Present, Absent, On Leave, Attendance Rate) — click a card to filter the table by that status
@@ -314,6 +342,7 @@ Located in `frontend/src/pages/`
 - **Dependencies**: `api` client, UI components (Card/Table/Badge/Button/Input/Select/Modal), `utils/csvUtils`, `lucide-react` icons
 
 #### Appraisal (`Appraisal.tsx`)
+
 - **Purpose**: Manage employee appraisals
 - **Features**:
   - Appraisal list
@@ -323,6 +352,7 @@ Located in `frontend/src/pages/`
 - **Dependencies**: `api/client`, UI components, `lucide-react` icons
 
 #### Reports (`Reports.tsx`)
+
 - **Purpose**: Generate and view reports
 - **Features**:
   - Employee reports
@@ -333,6 +363,7 @@ Located in `frontend/src/pages/`
 - **Dependencies**: `api/client`, UI components, `lucide-react` icons
 
 #### Strategic Plan (`StrategicPlan.tsx`)
+
 - **Purpose**: Manage strategic plans and KPIs
 - **Features**:
   - Strategic plan list
@@ -350,6 +381,7 @@ Located in `frontend/src/pages/`
 Located in `backend/app/Controllers/Auth/`
 
 #### AuthController (`Auth/AuthController.php`)
+
 - **Namespace**: `App\Controllers\Auth`
 - **Purpose**: Handle authentication operations
 - **Methods**:
@@ -365,6 +397,7 @@ Located in `backend/app/Controllers/Auth/`
 Located in `backend/app/Controllers/Employee/`
 
 #### EmployeeController (`Employee/EmployeeController.php`)
+
 - **Namespace**: `App\Controllers\Employee`
 - **Purpose**: Handle employee CRUD operations
 - **Methods**:
@@ -381,6 +414,7 @@ Located in `backend/app/Controllers/Employee/`
 - **Dependencies**: `EmployeeService`, `EmployeeServiceInterface`, `EmployeeValidator`
 
 #### UserController (`Employee/UserController.php`)
+
 - **Namespace**: `App\Controllers\Employee`
 - **Purpose**: Handle user management
 - **Methods**:
@@ -398,6 +432,7 @@ Located in `backend/app/Controllers/Employee/`
 Located in `backend/app/Controllers/Leave/`
 
 #### LeaveController (`Leave/LeaveController.php`)
+
 - **Namespace**: `App\Controllers\Leave`
 - **Purpose**: Handle leave application management
 - **Methods**:
@@ -422,24 +457,28 @@ Located in `backend/app/Controllers/Leave/`
 Located in `backend/app/Controllers/HR/`
 
 #### DepartmentController (`HR/DepartmentController.php`)
+
 - **Namespace**: `App\Controllers\HR`
 - **Purpose**: Handle department management
 - **Methods**: Standard CRUD (index, store, show, update, destroy)
 - **Dependencies**: `DepartmentService`, `DepartmentServiceInterface`, `DepartmentValidator`
 
 #### SectionController (`HR/SectionController.php`)
+
 - **Namespace**: `App\Controllers\HR`
 - **Purpose**: Handle section management
 - **Methods**: Standard CRUD (index, store, show, update, destroy)
 - **Dependencies**: `SectionRepository`, `SectionRepositoryInterface`
 
 #### SubsectionController (`HR/SubsectionController.php`)
+
 - **Namespace**: `App\Controllers\HR`
 - **Purpose**: Handle subsection management
 - **Methods**: Standard CRUD (index, store, show, update, destroy)
 - **Dependencies**: `SectionRepository`, `SectionRepositoryInterface`
 
 #### HolidayController (`HR/HolidayController.php`)
+
 - **Namespace**: `App\Controllers\HR`
 - **Purpose**: Handle holiday management
 - **Methods**:
@@ -452,6 +491,7 @@ Located in `backend/app/Controllers/HR/`
 - **Dependencies**: `HolidayService`, `HolidayRepository`
 
 #### ConsentController (`HR/ConsentController.php`)
+
 - **Namespace**: `App\Controllers\HR`
 - **Purpose**: Handle consent management
 - **Methods**:
@@ -465,6 +505,7 @@ Located in `backend/app/Controllers/HR/`
 - **Dependencies**: `consentService`
 
 #### FinancialYearController (`HR/FinancialYearController.php`)
+
 - **Namespace**: `App\Controllers\HR`
 - **Purpose**: Handle financial year management
 - **Methods**:
@@ -481,6 +522,7 @@ Located in `backend/app/Controllers/HR/`
 Located in `backend/app/Controllers/Meeting/`
 
 #### MeetingController (`Meeting/MeetingController.php`)
+
 - **Namespace**: `App\Controllers\Meeting`
 - **Purpose**: Handle meeting management
 - **Methods**:
@@ -505,6 +547,7 @@ Located in `backend/app/Controllers/Meeting/`
 Located in `backend/app/Controllers/Settings/`
 
 #### PermissionController (`Settings/PermissionController.php`)
+
 - **Namespace**: `App\Controllers\Settings`
 - **Purpose**: Handle permission management
 - **Methods**:
@@ -519,6 +562,7 @@ Located in `backend/app/Controllers/Settings/`
 - **Dependencies**: `PermissionService`, `RBAC` helper
 
 #### AuditLogController (`Settings/AuditLogController.php`)
+
 - **Namespace**: `App\Controllers\Settings`
 - **Purpose**: Handle audit log management
 - **Methods**:
@@ -530,6 +574,7 @@ Located in `backend/app/Controllers/Settings/`
 - **Dependencies**: `AuditService`, `AuditServiceInterface`
 
 #### NotificationController (`Settings/NotificationController.php`)
+
 - **Namespace**: `App\Controllers\Settings`
 - **Purpose**: Handle notification management
 - **Methods**:
@@ -543,6 +588,7 @@ Located in `backend/app/Controllers/Settings/`
 Located in `backend/app/Controllers/`
 
 #### AttendanceController (`AttendanceController.php`)
+
 - **Namespace**: `App\Controllers`
 - **Purpose**: Handle attendance tracking
 - **Methods**:
@@ -557,6 +603,7 @@ Located in `backend/app/Controllers/`
 - **Dependencies**: `AttendanceService`, `AttendanceServiceInterface`, `AttendanceValidator`
 
 #### DashboardController (`DashboardController.php`)
+
 - **Namespace**: `App\Controllers`
 - **Purpose**: Handle dashboard data
 - **Methods**:
@@ -568,6 +615,7 @@ Located in `backend/app/Controllers/`
 - **Dependencies**: Various services for data aggregation
 
 #### BaseController (`BaseController.php`)
+
 - **Namespace**: `App\Controllers`
 - **Purpose**: Base controller class for all controllers
 - **Features**:
@@ -581,6 +629,7 @@ Located in `backend/app/Controllers/`
 ## API Routes
 
 ### Auth Routes
+
 - `POST /auth/login` - Login user
 - `POST /auth/logout` - Logout user
 - `POST /auth/refresh` - Refresh JWT token
@@ -588,6 +637,7 @@ Located in `backend/app/Controllers/`
 - `POST /auth/change-password` - Change password
 
 ### Employee Routes
+
 - `GET /employees` - List employees
 - `POST /employees` - Create employee
 - `GET /employees/{id}` - Get employee
@@ -598,6 +648,7 @@ Located in `backend/app/Controllers/`
 - `PUT /profile` - Update current user profile
 
 ### User Routes
+
 - `GET /users` - List users
 - `POST /users` - Create user
 - `GET /users/{id}` - Get user
@@ -607,6 +658,7 @@ Located in `backend/app/Controllers/`
 - `POST /users/{id}/change-password` - Change user password
 
 ### Leave Routes
+
 - `GET /leave` - List leave applications
 - `POST /leave/apply` - Apply for leave
 - `GET /leave/types` - Get leave types
@@ -623,6 +675,7 @@ Located in `backend/app/Controllers/`
 - `PUT /leave/{id}/cancel` - Cancel leave
 
 ### Leave Roster Routes
+
 - `GET /leave/roster` - List leave roster
 - `POST /leave/roster` - Create leave roster
 - `PUT /leave/roster/{id}` - Update leave roster
@@ -637,6 +690,7 @@ Located in `backend/app/Controllers/`
 - `GET /leave/roster/financial-years` - Get financial years for roster
 
 ### Department Routes
+
 - `GET /departments` - List departments
 - `POST /departments` - Create department
 - `GET /departments/{id}` - Get department
@@ -644,6 +698,7 @@ Located in `backend/app/Controllers/`
 - `DELETE /departments/{id}` - Delete department
 
 ### Section Routes
+
 - `GET /sections` - List sections
 - `POST /sections` - Create section
 - `GET /sections/{id}` - Get section
@@ -651,6 +706,7 @@ Located in `backend/app/Controllers/`
 - `DELETE /sections/{id}` - Delete section
 
 ### Attendance Routes
+
 - `GET /attendance` - List attendance
 - `POST /attendance` - Create attendance
 - `GET /attendance/{id}` - Get attendance
@@ -665,6 +721,7 @@ Located in `backend/app/Controllers/`
 - `POST /attendance/auto-clockout` - Auto clock out
 
 ### Holiday Routes
+
 - `GET /holidays` - List holidays
 - `POST /holidays` - Create holiday
 - `GET /holidays/{id}` - Get holiday
@@ -673,6 +730,7 @@ Located in `backend/app/Controllers/`
 - `GET /holidays/upcoming` - Upcoming holidays
 
 ### Consent Routes
+
 - `GET /consents` - List consents
 - `PUT /consents/{id}` - Update consent
 - `GET /consent/status` - Get consent status
@@ -682,6 +740,7 @@ Located in `backend/app/Controllers/`
 - `GET /consent/employees` - Get employees for consent
 
 ### Financial Year Routes
+
 - `GET /admin/financial-years` - List financial years
 - `GET /admin/financial-years/status` - Get financial year status
 - `POST /admin/financial-year/add` - Add financial year
@@ -690,6 +749,7 @@ Located in `backend/app/Controllers/`
 - `GET /admin/financial-years/employees` - Get employees
 
 ### Meeting Routes
+
 - `GET /meetings` - List meetings
 - `POST /meetings` - Create meeting
 - `GET /meetings/{id}` - Get meeting
@@ -706,11 +766,13 @@ Located in `backend/app/Controllers/`
 - `POST /meetings/{id}/attendance` - Mark attendance
 
 ### Notification Routes
+
 - `GET /notifications` - List notifications
 - `POST /notifications/{id}/read` - Mark as read
 - `POST /notifications/read-all` - Mark all as read
 
 ### Audit Routes
+
 - `GET /audit` - List audit logs
 - `GET /audit/statistics` - Audit statistics
 - `GET /audit/filters` - Audit filters
@@ -719,6 +781,7 @@ Located in `backend/app/Controllers/`
 - `GET /audit-logs` - List audit logs (alias)
 
 ### Permission Routes
+
 - `GET /permissions/catalog` - Get permission catalog
 - `GET /permissions/statistics` - Get permission statistics
 - `GET /permissions/roles` - List roles
@@ -729,6 +792,7 @@ Located in `backend/app/Controllers/`
 - `DELETE /permissions/users/{id}/overrides` - Remove permission override
 
 ### Dashboard Routes
+
 - `GET /dashboard` - Dashboard overview
 - `GET /dashboard/stats` - Dashboard statistics
 - `GET /dashboard/charts/attendance` - Attendance charts
@@ -736,6 +800,7 @@ Located in `backend/app/Controllers/`
 - `GET /dashboard/charts/leave` - Leave charts
 
 ### Settings Routes
+
 - `GET /settings` - Get settings
 - `PUT /settings` - Update settings
 
@@ -814,8 +879,10 @@ backend/app/Controllers/
 ├── BaseController.php
 └── DashboardController.php
 ```
+
 </arg_value>
 <task_progress>
+
 - [x] Review documentation to identify documented vs undocumented pages
 - [x] Analyze frontend pages structure
 - [x] Analyze backend structure
@@ -826,5 +893,5 @@ backend/app/Controllers/
 - [x] Create documentation for undocumented pages
 - [ ] Test the application
 - [ ] Commit and push changes to GitHub
-</task_progress>
-</write_to_file></tool_call>
+      </task_progress>
+      </write_to_file></tool_call>

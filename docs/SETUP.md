@@ -207,6 +207,7 @@ hrdemo/
 ## Support
 
 For issues and questions:
+
 - Check documentation in `docs/` folder
 - Review API documentation
 - Check existing tests for examples

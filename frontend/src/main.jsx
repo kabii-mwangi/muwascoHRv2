@@ -14,7 +14,10 @@ const appBasename = appBaseHref
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <BrowserRouter basename={appBasename} future={{ v7_relativeSplatPath: true, v7_startTransition: true }}>
+    <BrowserRouter
+      basename={appBasename}
+      future={{ v7_relativeSplatPath: true, v7_startTransition: true }}
+    >
       <ThemeProvider>
         <App />
         <Toaster position="top-right" />

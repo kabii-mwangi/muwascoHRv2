@@ -104,6 +104,7 @@ Controller → Service → Repository → Database
 ```
 
 **Controller Layer**
+
 - Receives HTTP requests
 - Validates input
 - Calls appropriate service methods
@@ -111,6 +112,7 @@ Controller → Service → Repository → Database
 - No business logic
 
 **Service Layer**
+
 - Contains all business logic
 - Orchestrates operations
 - Calls repositories for data access
@@ -118,12 +120,14 @@ Controller → Service → Repository → Database
 - Reusable across controllers
 
 **Repository Layer**
+
 - Data access abstraction
 - SQL queries
 - CRUD operations
 - No business logic
 
 **Model Layer**
+
 - Entity definitions
 - Relationships
 - Data structures
@@ -176,18 +180,21 @@ Components never call API directly. They use service modules.
 ## Security Architecture
 
 ### Authentication
+
 - JWT-based authentication
 - Secure HTTP-only cookies
 - Token refresh mechanism
 - Session management
 
 ### Authorization
+
 - Role-Based Access Control (RBAC)
 - Policies and Gates
 - Middleware-based checks
 - Permission-based UI rendering
 
 ### Data Protection
+
 - Input validation
 - SQL injection prevention (prepared statements)
 - XSS prevention (output escaping)
@@ -234,6 +241,7 @@ leave
 ## Performance Considerations
 
 ### Backend
+
 - Database query optimization
 - Connection pooling
 - Response caching
@@ -241,6 +249,7 @@ leave
 - Pagination
 
 ### Frontend
+
 - Code splitting
 - Lazy loading routes
 - Image optimization
@@ -250,11 +259,13 @@ leave
 ## Scalability
 
 ### Horizontal Scaling
+
 - Stateless API controllers
 - Session stored in database/Redis
 - Load balancer ready
 
 ### Vertical Scaling
+
 - Efficient database queries
 - Caching layers
 - Optimized algorithms
@@ -262,6 +273,7 @@ leave
 ## Monitoring & Logging
 
 ### Logs
+
 - Application logs
 - Error logs
 - Security logs
@@ -269,6 +281,7 @@ leave
 - API request logs
 
 ### Monitoring
+
 - Performance metrics
 - Error tracking
 - User activity tracking

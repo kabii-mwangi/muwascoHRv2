@@ -318,16 +318,19 @@ curl -f https://hr.yourcompany.com/ || exit 1
 #### Common Issues
 
 **502 Bad Gateway**
+
 - Check PHP-FPM is running
 - Check Nginx configuration
 - Check error logs
 
 **500 Internal Server Error**
+
 - Check `storage/logs/error.log`
 - Verify database connection
 - Check file permissions
 
 **Slow Performance**
+
 - Enable caching
 - Optimize database queries
 - Use CDN for static assets

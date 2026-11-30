@@ -286,7 +286,9 @@ export default function WorkplanActivityTable({
                             title={
                               (row.children_count ?? 0) > 0
                                 ? `Cascaded to ${row.children_count} subsection(s)`
-                                : `Cascaded from: ${row.parent_objective ?? `#${row.parent_objective_id}`}`
+                                : `Cascaded from: ${
+                                    row.parent_objective ?? `#${row.parent_objective_id}`
+                                  }`
                             }
                             className="inline-flex items-center gap-1 rounded bg-indigo-50 dark:bg-indigo-900/40 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 dark:text-indigo-300"
                           >

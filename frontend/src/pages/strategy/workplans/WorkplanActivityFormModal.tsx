@@ -182,8 +182,8 @@ export default function WorkplanActivityFormModal({
         : '';
   const departmentSourceName =
     record?.parent_objective_id != null
-      ? (record.parent_objective ?? `Source #${record.parent_objective_id}`)
-      : (record?.objective ?? '');
+      ? record.parent_objective ?? `Source #${record.parent_objective_id}`
+      : record?.objective ?? '';
 
   const submit = async () => {
     // WHAT/WHEN only. KPI, measure and responsible employee now live on the

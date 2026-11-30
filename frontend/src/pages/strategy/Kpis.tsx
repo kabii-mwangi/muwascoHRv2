@@ -141,7 +141,7 @@ export default function Kpis() {
     role === 'dept_head' || role === 'hr_manager'
       ? 'Department heads can assign KPIs to section heads only. Section heads manage KPI assignments for subsection heads and staff.'
       : role === 'section_head'
-        ? 'Select direct employees in your section. Subsection heads assign KPIs to employees in their own subsection.'
+        ? 'Select direct employees and subsection heads in your section. Subsection heads assign KPIs to employees in their own subsection.'
         : role === 'sub_section_head'
           ? 'Select employees assigned to your subsection.'
           : '';

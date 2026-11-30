@@ -587,24 +587,35 @@ class LeaveApprovalService
         $managers = $this->workflowService->getManagers($app['employee_id']);
         $status = $app['status'];
 
+        $isNaturalApprover = false;
         switch ($status) {
             case 'pending_subsection_head':
-                return $role === 'sub_section_head'
+                $isNaturalApprover = $role === 'sub_section_head'
                     && $managers['subsection_head_emp_id'] == $currentEmployeeId;
+                break;
             case 'pending_section_head':
-                return in_array($role, ['section_head', 'sub_section_head'])
+                $isNaturalApprover = in_array($role, ['section_head', 'sub_section_head'])
                     && $managers['section_head_emp_id'] == $currentEmployeeId;
+                break;
             case 'pending_dept_head':
-                return in_array($role, ['dept_head', 'section_head', 'sub_section_head'])
+                $isNaturalApprover = in_array($role, ['dept_head', 'section_head', 'sub_section_head'])
                     && $managers['dept_head_emp_id'] == $currentEmployeeId;
+                break;
             case 'pending_managing_director':
-                return $role === 'managing_director';
+                $isNaturalApprover = $role === 'managing_director';
+                break;
             case 'pending_hr':
-                return $role === 'hr_manager';
+                $isNaturalApprover = $role === 'hr_manager';
+                break;
             case 'pending_bod_chair':
-                return $role === 'bod_chair' || $role === 'bod_chairman';
+                $isNaturalApprover = $role === 'bod_chair' || $role === 'bod_chairman';
+                break;
             case 'pending_manager':
-                return $role === 'manager';
+                $isNaturalApprover = $role === 'manager';
+                break;
+        }
+        if ($isNaturalApprover) {
+            return true;
         }
 
         // ── Temporary Delegation / Acting Authority ─────────────────────

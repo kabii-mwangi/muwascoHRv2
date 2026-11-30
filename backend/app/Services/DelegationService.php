@@ -1783,6 +1783,55 @@ class DelegationService
     }
 
     /**
+     * User IDs of active delegates who can access and approve an application
+     * at its current stage. Used to include them in pending-stage notices.
+     *
+     * @return list<int>
+     */
+    public function activeLeaveApproverUserIds(string $stageStatus, array $managers, int $applicantEmployeeId): array
+    {
+        $requiredRole = self::STAGE_ROLES[$stageStatus] ?? null;
+        if ($requiredRole === null || $applicantEmployeeId <= 0) {
+            return [];
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT d.*, e.id AS delegate_employee_id
+            FROM delegations d
+            JOIN users u ON u.id = d.delegate_user_id AND u.is_active = 1
+            JOIN employees e ON e.employee_id = u.employee_id AND e.employee_status = 'active'
+            WHERE d.delegated_role = ?
+              AND d.status IN ('approved', 'active')
+              AND d.start_date <= CURDATE()
+              AND d.end_date >= CURDATE()
+        ");
+        $stmt->bind_param('s', $requiredRole);
+        $stmt->execute();
+        $result = $stmt->get_result();
+
+        $delegateUserIds = [];
+        while ($row = $result->fetch_assoc()) {
+            $permissions = \App\Helpers\Json::decodeStoredArray(
+                (string) ($row['permissions'] ?? '[]'),
+                'delegations.permissions'
+            );
+            if (
+                (int) $row['delegate_employee_id'] === $applicantEmployeeId
+                || !in_array('leave:manage', $permissions, true)
+                || !in_array('leave:approve', $permissions, true)
+                || !$this->scopeCovers($row, $managers)
+            ) {
+                continue;
+            }
+
+            $delegateUserIds[] = (int) $row['delegate_user_id'];
+        }
+        $stmt->close();
+
+        return array_values(array_unique($delegateUserIds));
+    }
+
+    /**
      * TRUE when the delegation's snapshotted scope covers the applicant's
      * organizational unit (§8 — scope-aware authority).
      */

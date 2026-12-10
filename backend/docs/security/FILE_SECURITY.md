@@ -9,15 +9,15 @@ For every upload the server independently verifies **size**, **extension**,
 **actual MIME** (finfo), then writes the file under a **random name** into
 **non-executable storage**:
 
-| Control | Where |
-|---|---|
-| Size cap (5 MB profile docs / 10 MB PHP limit) | `EmployeeController::uploadProfileDocument`, `.htaccess` |
-| Extension allowlist `pdf,jpg,jpeg,png,doc,docx` | controller |
-| MIME verified via `finfo_file` (spoofed client MIME rejected) | controller |
-| Random stored name `doc_<time>_<16 hex>` + mapped safe extension | controller |
-| Storage outside webroot | `STORAGE_PATH/uploads/documents` (0750) |
-| Image integrity | `getimagesize` on image uploads |
-| Content-hygiene scan | `LeaveAttachmentService` blocks `<?php`, `<script`, `<?xml`, `base64_decode(`, `shell_exec(`, `popen(` |
+| Control                                                          | Where                                                                                                  |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Size cap (5 MB profile docs / 10 MB PHP limit)                   | `EmployeeController::uploadProfileDocument`, `.htaccess`                                               |
+| Extension allowlist `pdf,jpg,jpeg,png,doc,docx`                  | controller                                                                                             |
+| MIME verified via `finfo_file` (spoofed client MIME rejected)    | controller                                                                                             |
+| Random stored name `doc_<time>_<16 hex>` + mapped safe extension | controller                                                                                             |
+| Storage outside webroot                                          | `STORAGE_PATH/uploads/documents` (0750)                                                                |
+| Image integrity                                                  | `getimagesize` on image uploads                                                                        |
+| Content-hygiene scan                                             | `LeaveAttachmentService` blocks `<?php`, `<script`, `<?xml`, `base64_decode(`, `shell_exec(`, `popen(` |
 
 Upload routes are throttled (`uploads` group, `20:300`) and permission-gated
 (`profile:edit`, `employees:edit`).

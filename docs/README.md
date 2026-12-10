@@ -7,6 +7,7 @@ This is a complete enterprise modernization of the HR Management System, transfo
 ## Key Features
 
 ### Backend (PHP API)
+
 - **Layered Architecture**: Repository → Service → Controller pattern
 - **API-First Design**: All endpoints return JSON
 - **Authentication**: JWT-based with secure sessions
@@ -16,6 +17,7 @@ This is a complete enterprise modernization of the HR Management System, transfo
 - **Testing**: Comprehensive unit and integration tests
 
 ### Frontend (React TypeScript)
+
 - **Modern Stack**: React 19, Vite, TypeScript, Tailwind CSS
 - **Type Safety**: 40+ TypeScript interfaces
 - **Component Library**: Reusable UI components (Button, Card, Table, etc.)
@@ -26,6 +28,7 @@ This is a complete enterprise modernization of the HR Management System, transfo
 ## Technology Stack
 
 ### Backend
+
 - PHP 8.0+
 - MySQL 8.0+
 - Custom autoloading (no Composer dependency)
@@ -34,6 +37,7 @@ This is a complete enterprise modernization of the HR Management System, transfo
 - Service Layer Pattern
 
 ### Frontend
+
 - React 19
 - TypeScript
 - Vite
@@ -43,6 +47,7 @@ This is a complete enterprise modernization of the HR Management System, transfo
 - Lucide React (icons)
 
 ### Testing
+
 - PHPUnit-style custom suite, no Composer dependency (backend)
 - Vitest (frontend)
 
@@ -51,12 +56,14 @@ This is a complete enterprise modernization of the HR Management System, transfo
 See [SETUP.md](SETUP.md) for detailed setup instructions.
 
 ### Backend
+
 ```bash
 # See SETUP.md for the authoritative dev-server command (XAMPP + api.php entry point).
 # There is no composer install step — the backend has no composer.json.
 ```
 
 ### Frontend
+
 ```bash
 cd frontend
 npm install
@@ -137,6 +144,7 @@ Component → Service → API Client → Backend
 ## Key Improvements
 
 ### From Legacy System
+
 - ❌ PHP Views with HTML rendering
 - ❌ Mixed business logic in controllers
 - ❌ SQL queries in views
@@ -145,6 +153,7 @@ Component → Service → API Client → Backend
 - ❌ Tight coupling
 
 ### To Modern System
+
 - ✅ API-first backend (JSON only)
 - ✅ Clean layered architecture
 - ✅ Repository pattern for data access
@@ -157,11 +166,13 @@ Component → Service → API Client → Backend
 ## Testing
 
 ### Backend Tests
+
 ```bash
 php backend/run_tests.php
 ```
 
 ### Frontend Tests
+
 ```bash
 cd frontend
 npm run test
@@ -175,33 +186,32 @@ Full index — see the [Documentation Map](#documentation-map) below for the com
 
 ## Documentation Map
 
-| Document | Status (audit 2026-08-31) |
-|---|---|
-| [API_REFERENCE.md](API_REFERENCE.md) | **NEW** — complete catalogue of all 270 routes |
-| [API_DOCUMENTATION.md](API_DOCUMENTATION.md) | kept — deep guide for core modules (auth, employees, attendance, leave, reports, errors) |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | kept — still accurate |
-| [SETUP.md](SETUP.md) | kept |
-| [DEPLOYMENT.md](DEPLOYMENT.md) | kept |
-| [SECURITY_AUDIT.md](SECURITY_AUDIT.md) | kept — canonical security reference |
-| [AUTHENTICATION_MIDDLEWARE_ANALYSIS.md](AUTHENTICATION_MIDDLEWARE_ANALYSIS.md) | kept — historical middleware analysis |
-| [NOTIFICATIONS.md](NOTIFICATIONS.md) | kept — push/SMS notifications |
-| [OBSERVABILITY.md](OBSERVABILITY.md) | kept — logging, audit, error tracking |
-| [PAGE_DOCUMENTATION.md](PAGE_DOCUMENTATION.md) | kept — frontend page inventory |
-| [meetings.md](meetings.md) | **new** — meetings, invitations, RSVP, attendance |
-| [meeting-minutes.md](meeting-minutes.md) | **NEW** — structured minutes, draft→publish lifecycle |
-| [attendance.md](attendance.md) | **NEW** — clock in/out, geofence, reminders, HR views |
-| [leave.md](leave.md) | **NEW** — applications, delegates, roster, balances |
-| [employees.md](employees.md) | **NEW** — employees, org tree, users & permissions |
-| [strategy-performance.md](strategy-performance.md) | **NEW** — plans, workplans, KPIs, contracts, appraisals |
-| [reports.md](reports.md) | **NEW** — attendance & leave reporting engines |
-| [complaints-consent.md](complaints-consent.md) | **NEW** — complaints register, versioned consent |
-| [payroll.md](payroll.md) | **NEW** — payroll register (status: minimal, see gaps) |
-| [database.md](database.md) | **NEW** — schema domains, all 37 migrations, relationships |
-| [testing.md](testing.md) | **NEW** — test suites, commands, coverage gaps |
-| [archive/](archive/) | Historical one-off fix logs |
+| Document                                                                       | Status (audit 2026-08-31)                                                                |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| [API_REFERENCE.md](API_REFERENCE.md)                                           | **NEW** — complete catalogue of all 270 routes                                           |
+| [API_DOCUMENTATION.md](API_DOCUMENTATION.md)                                   | kept — deep guide for core modules (auth, employees, attendance, leave, reports, errors) |
+| [ARCHITECTURE.md](ARCHITECTURE.md)                                             | kept — still accurate                                                                    |
+| [SETUP.md](SETUP.md)                                                           | kept                                                                                     |
+| [DEPLOYMENT.md](DEPLOYMENT.md)                                                 | kept                                                                                     |
+| [SECURITY_AUDIT.md](SECURITY_AUDIT.md)                                         | kept — canonical security reference                                                      |
+| [AUTHENTICATION_MIDDLEWARE_ANALYSIS.md](AUTHENTICATION_MIDDLEWARE_ANALYSIS.md) | kept — historical middleware analysis                                                    |
+| [NOTIFICATIONS.md](NOTIFICATIONS.md)                                           | kept — push/SMS notifications                                                            |
+| [OBSERVABILITY.md](OBSERVABILITY.md)                                           | kept — logging, audit, error tracking                                                    |
+| [PAGE_DOCUMENTATION.md](PAGE_DOCUMENTATION.md)                                 | kept — frontend page inventory                                                           |
+| [meetings.md](meetings.md)                                                     | **new** — meetings, invitations, RSVP, attendance                                        |
+| [meeting-minutes.md](meeting-minutes.md)                                       | **NEW** — structured minutes, draft→publish lifecycle                                    |
+| [attendance.md](attendance.md)                                                 | **NEW** — clock in/out, geofence, reminders, HR views                                    |
+| [leave.md](leave.md)                                                           | **NEW** — applications, delegates, roster, balances                                      |
+| [employees.md](employees.md)                                                   | **NEW** — employees, org tree, users & permissions                                       |
+| [strategy-performance.md](strategy-performance.md)                             | **NEW** — plans, workplans, KPIs, contracts, appraisals                                  |
+| [reports.md](reports.md)                                                       | **NEW** — attendance & leave reporting engines                                           |
+| [complaints-consent.md](complaints-consent.md)                                 | **NEW** — complaints register, versioned consent                                         |
+| [payroll.md](payroll.md)                                                       | **NEW** — payroll register (status: minimal, see gaps)                                   |
+| [database.md](database.md)                                                     | **NEW** — schema domains, all 37 migrations, relationships                               |
+| [testing.md](testing.md)                                                       | **NEW** — test suites, commands, coverage gaps                                           |
+| [archive/](archive/)                                                           | Historical one-off fix logs                                                              |
 
 > Docs live in `/docs` (project root). There is **no** `/backend/docs` directory — the old convention pointing there is obsolete.
-
 
 ## Security Features
 
@@ -247,6 +257,7 @@ Proprietary - All rights reserved
 ## Support
 
 For issues and questions:
+
 - Review documentation in `docs/` folder
 - Check API documentation
 - Review test files for examples

@@ -28,15 +28,15 @@ Migration `027_strategy_performance_permissions` seeds the strategy/workplan per
 
 ## Endpoint families
 
-| Family | Endpoints (summary) |
-|---|---|
-| Strategic plans | CRUD + `POST /{id}/goals` + `POST /{id}/targets` |
-| Workplans | list, store, **bulk**, integrated-view, export, summary, section-sources, `{id}/cascade`, `{id}/traceability`, `{id}/progress-history`, `{id}/progress` (PUT), `{id}/dependencies`, show/update/destroy |
-| Performance contracts | CRUD (`/performance-contracts`) |
-| KPIs | nested under contracts (`/contracts/{id}/kpis`) + global list/update/destroy |
-| Appraisal cycles | CRUD (`/appraisal-cycles`) |
-| Appraisals | CRUD + `pending`, `employee/{id}`, `{id}/submit`, `{id}/approve` |
-| Reports | `/reports/appraisal`, `/reports/strategic-performance` |
+| Family                | Endpoints (summary)                                                                                                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Strategic plans       | CRUD + `POST /{id}/goals` + `POST /{id}/targets`                                                                                                                                                        |
+| Workplans             | list, store, **bulk**, integrated-view, export, summary, section-sources, `{id}/cascade`, `{id}/traceability`, `{id}/progress-history`, `{id}/progress` (PUT), `{id}/dependencies`, show/update/destroy |
+| Performance contracts | CRUD (`/performance-contracts`)                                                                                                                                                                         |
+| KPIs                  | nested under contracts (`/contracts/{id}/kpis`) + global list/update/destroy                                                                                                                            |
+| Appraisal cycles      | CRUD (`/appraisal-cycles`)                                                                                                                                                                              |
+| Appraisals            | CRUD + `pending`, `employee/{id}`, `{id}/submit`, `{id}/approve`                                                                                                                                        |
+| Reports               | `/reports/appraisal`, `/reports/strategic-performance`                                                                                                                                                  |
 
 Full parameter-level detail: [API_REFERENCE.md](API_REFERENCE.md).
 
@@ -68,12 +68,12 @@ Subsection head
 
 The section head may also request `view=subsection`; that view returns subsection activities whose subsection belongs to the head's section, with the same department guard.
 
-| View / caller | Implemented row scope |
-|---|---|
-| `department`, department head (including `hr_manager` on the department view) | `c.department_id = caller department` and effective level is `department` or `section` |
-| `section`, section head | `w.section_id = caller section`, `c.department_id = caller department`, and effective level is `section` or `subsection` |
-| `subsection`, subsection head | `w.subsection_id = caller subsection`, `c.department_id = caller department`, and effective level is `subsection` |
-| `subsection`, section head | Subsection ID is selected from `subsections` for caller's section; contract department and effective level are also checked as above |
+| View / caller                                                                 | Implemented row scope                                                                                                                |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `department`, department head (including `hr_manager` on the department view) | `c.department_id = caller department` and effective level is `department` or `section`                                               |
+| `section`, section head                                                       | `w.section_id = caller section`, `c.department_id = caller department`, and effective level is `section` or `subsection`             |
+| `subsection`, subsection head                                                 | `w.subsection_id = caller subsection`, `c.department_id = caller department`, and effective level is `subsection`                    |
+| `subsection`, section head                                                    | Subsection ID is selected from `subsections` for caller's section; contract department and effective level are also checked as above |
 
 For these filters, effective level is evaluated in SQL as:
 

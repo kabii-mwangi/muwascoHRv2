@@ -38,40 +38,41 @@ Legend: ✅ ACTIVE · 🗑 DEAD (no references) · 📦 LEGACY (inert / not exec
 
 ### 2.1 Controllers (backend/app/Controllers)
 
-| File | Lines | Class | Notes |
-|---|---|---|---|
-| HR/WorkplanController | 2 282 | ⚠ CRITICAL candidate | Raw SQL, inline transactions, audit + cascade validation in controller; no service layer |
-| Leave/LeaveController | 1 376 | ♻ HEAVY | Good service delegation but private helpers duplicate service queries; raw `json_encode` in 2 spots |
-| AttendanceController | 1 074 | ♻ HEAVY | Service+repos used; geo-fence, audit + a transaction block still inline |
-| Employee/EmployeeController | 943 | ♻ HEAVY | ~10 inline AuditService calls; file-upload logic inline |
-| System/MonitoringController | 701 | ♻ HEAVY | Raw `mysqli` stats queries; capture delegated to ErrorTracking service |
-| Leave/LeaveRosterController | 663 | ♻ HEAVY | Raw SQL only, no service |
-| DashboardController | 578 | ♻ HEAVY | 12 inline count queries + auto-clockout logic |
-| HR/StrategicPlanController | 535 | ♻ HEAVY | Raw SQL + OrgScope inline |
-| Reports/ReportsController | 515 | ♻ HEAVY | Raw SQL overlapping dedicated LeaveReport/AttendanceReport services |
-| HR/AppraisalCycleController | 423 | ⚠ MODERATE | Raw SQL + direct `RBAC::getInstance()` (legacy authz bypass) |
-| HR/PerformanceContractController | 406 | ⚠ MODERATE | Raw SQL + OrgScope inline |
-| HR/FinancialYearController | 380 | ⚠ MODERATE | FinancialYearService used but still calls RBAC directly |
-| HR/ConsentController | 352 | ⚠ MODERATE | Model carries heavy business logic |
-| HR/KPIController | 254 | ⚠ MODERATE | Raw SQL + OrgScope inline |
-| Reports/AttendanceReportController | 268 | ✅ | Delegates to AttendanceReport services |
-| Employee/UserController | 251 | ✅ | Uses UserService + UserResource |
-| Auth/AuthController | 249 | ⚠ MODERATE | AuthService used, 4 inline AuditService calls |
-| HR/SectionalObjectiveController | 219 | ⚠ MODERATE | Raw SQL + OrgScope inline |
-| Settings/PermissionController | 202 | ✅ | PermissionService + AuditService |
-| HR/PayrollController | 172 | ⚠ MODERATE | Raw SQL |
-| Settings/AuditLogController | 166 | ✅ | Delegates to AuditService |
-| HR/DepartmentController | 161 | ✅ | DepartmentService |
-| HR/SectionController | 161 | ✅ | DepartmentService |
-| HR/SubsectionController | 155 | ✅ | DepartmentService |
-| HR/ComplaintController | 154 | ✅ | — |
-| Notifications/AdminNotificationController | 151 | ✅ | AppTime helper |
-| Meeting/MeetingMinutesController | 145 | ✅ | MeetingMinutesService |
-| Notifications/PushSubscriptionController | 139 | ✅ | — |
-| Notifications/NotificationTestController | 133 | ✅ | — |
-| HR/HolidayController | 126 | ✅ | — |
-| HR/AppraisalController | 118 | ✅ | — |
-| Notifications/NotificationPreferencesController | 70 | ✅ | — |
+| File                                            | Lines | Class                | Notes                                                                                               |
+| ----------------------------------------------- | ----- | -------------------- | --------------------------------------------------------------------------------------------------- |
+| HR/WorkplanController                           | 2 282 | ⚠ CRITICAL candidate | Raw SQL, inline transactions, audit + cascade validation in controller; no service layer            |
+| Leave/LeaveController                           | 1 376 | ♻ HEAVY              | Good service delegation but private helpers duplicate service queries; raw `json_encode` in 2 spots |
+| AttendanceController                            | 1 074 | ♻ HEAVY              | Service+repos used; geo-fence, audit + a transaction block still inline                             |
+| Employee/EmployeeController                     | 943   | ♻ HEAVY              | ~10 inline AuditService calls; file-upload logic inline                                             |
+| System/MonitoringController                     | 701   | ♻ HEAVY              | Raw `mysqli` stats queries; capture delegated to ErrorTracking service                              |
+| Leave/LeaveRosterController                     | 663   | ♻ HEAVY              | Raw SQL only, no service                                                                            |
+| DashboardController                             | 578   | ♻ HEAVY              | 12 inline count queries + auto-clockout logic                                                       |
+| HR/StrategicPlanController                      | 535   | ♻ HEAVY              | Raw SQL + OrgScope inline                                                                           |
+| Reports/ReportsController                       | 515   | ♻ HEAVY              | Raw SQL overlapping dedicated LeaveReport/AttendanceReport services                                 |
+| HR/AppraisalCycleController                     | 423   | ⚠ MODERATE           | Raw SQL + direct `RBAC::getInstance()` (legacy authz bypass)                                        |
+| HR/PerformanceContractController                | 406   | ⚠ MODERATE           | Raw SQL + OrgScope inline                                                                           |
+| HR/FinancialYearController                      | 380   | ⚠ MODERATE           | FinancialYearService used but still calls RBAC directly                                             |
+| HR/ConsentController                            | 352   | ⚠ MODERATE           | Model carries heavy business logic                                                                  |
+| HR/KPIController                                | 254   | ⚠ MODERATE           | Raw SQL + OrgScope inline                                                                           |
+| Reports/AttendanceReportController              | 268   | ✅                   | Delegates to AttendanceReport services                                                              |
+| Employee/UserController                         | 251   | ✅                   | Uses UserService + UserResource                                                                     |
+| Auth/AuthController                             | 249   | ⚠ MODERATE           | AuthService used, 4 inline AuditService calls                                                       |
+| HR/SectionalObjectiveController                 | 219   | ⚠ MODERATE           | Raw SQL + OrgScope inline                                                                           |
+| Settings/PermissionController                   | 202   | ✅                   | PermissionService + AuditService                                                                    |
+| HR/PayrollController                            | 172   | ⚠ MODERATE           | Raw SQL                                                                                             |
+| Settings/AuditLogController                     | 166   | ✅                   | Delegates to AuditService                                                                           |
+| HR/DepartmentController                         | 161   | ✅                   | DepartmentService                                                                                   |
+| HR/SectionController                            | 161   | ✅                   | DepartmentService                                                                                   |
+| HR/SubsectionController                         | 155   | ✅                   | DepartmentService                                                                                   |
+| HR/ComplaintController                          | 154   | ✅                   | —                                                                                                   |
+| Notifications/AdminNotificationController       | 151   | ✅                   | AppTime helper                                                                                      |
+| Meeting/MeetingMinutesController                | 145   | ✅                   | MeetingMinutesService                                                                               |
+| Notifications/PushSubscriptionController        | 139   | ✅                   | —                                                                                                   |
+| Notifications/NotificationTestController        | 133   | ✅                   | —                                                                                                   |
+| HR/HolidayController                            | 126   | ✅                   | —                                                                                                   |
+| HR/AppraisalController                          | 118   | ✅                   | —                                                                                                   |
+| Notifications/NotificationPreferencesController | 70    | ✅                   | —                                                                                                   |
+
 ### 2.3 Repositories (13) and Models (15)
 
 ✅ **Repositories are genuinely useful** for complex queries (EmployeeRepository
@@ -118,7 +119,7 @@ All validation is inline. `BaseValidator` + `ValidatorInterface` +
 ### 2.9 Configuration
 
 - ✅ Runtime-loaded by `config()`/`env()`: `backend/config/{database,
-  observability,permissions,authz_allowlist}.php` + `.env`.
+observability,permissions,authz_allowlist}.php` + `.env`.
 - 🗑 `backend/config/config/*` (16 Laravel-style files) — never loaded
   (removed in Phase 3; `jwt.php` working copy preserved in `backend/_legacy/`).
 
@@ -176,20 +177,21 @@ AuthorizationService` (706) plus `RBAC`, `Auth`, `JWT`, `Session`,
 
 **Contract inconsistency:** only 7/60+ services implement a `Services/Contracts`
 interface. No DI container — controllers `new` services and use setter injection.
+
 ## 3. Architecture findings summary
 
-| ID | Severity | Finding | Root cause |
-|---|---|---|---|
-| C1 | CRITICAL | Routing embedded in the web-accessible `api.php` | 270 `$router->add()` calls + router engine + bootstrap in one file; not testable in isolation |
-| C2 | CRITICAL | WorkplanController = 2 282-line God controller | No service layer; raw SQL + transactions + validation + audit in one class |
-| C3 | CRITICAL | Validator layer exists but is unused | Validators never wired; validation inline with inconsistent shapes |
-| C4 | CRITICAL | Response envelopes inconsistent (raw `json_encode(['error'=>…])` in controllers) | BaseController envelope coexists with ad-hoc shapes |
-| H1 | HIGH | Raw SQL in ~12 controllers vs Repository/Service pattern elsewhere | Incremental growth without a shared query layer |
-| H2 | HIGH | Transaction boundaries inconsistent (controllers vs services) | No convention for where transactions belong |
-| H3 | HIGH | Authorization domain code in `Helpers`; direct `RBAC` calls still exist | Historical growth; `AuthorizationService` is the de-facto engine |
-| H4 | HIGH | Laravel scaffolding dead-weight in routes/config/bootstrap/database | Abandoned framework migration |
-| H5 | HIGH | Auth duplication: `Auth` helper vs `AuthService` vs middleware | Multiple generations of auth code |
-| M1..M10 | MEDIUM | CORS origins ×4, hardcoded DB `+03:00`, God services, service-locator bag, dual naming, stale docs, untracked .dist | See PHASE3_REPORT.md |
+| ID      | Severity | Finding                                                                                                             | Root cause                                                                                    |
+| ------- | -------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| C1      | CRITICAL | Routing embedded in the web-accessible `api.php`                                                                    | 270 `$router->add()` calls + router engine + bootstrap in one file; not testable in isolation |
+| C2      | CRITICAL | WorkplanController = 2 282-line God controller                                                                      | No service layer; raw SQL + transactions + validation + audit in one class                    |
+| C3      | CRITICAL | Validator layer exists but is unused                                                                                | Validators never wired; validation inline with inconsistent shapes                            |
+| C4      | CRITICAL | Response envelopes inconsistent (raw `json_encode(['error'=>…])` in controllers)                                    | BaseController envelope coexists with ad-hoc shapes                                           |
+| H1      | HIGH     | Raw SQL in ~12 controllers vs Repository/Service pattern elsewhere                                                  | Incremental growth without a shared query layer                                               |
+| H2      | HIGH     | Transaction boundaries inconsistent (controllers vs services)                                                       | No convention for where transactions belong                                                   |
+| H3      | HIGH     | Authorization domain code in `Helpers`; direct `RBAC` calls still exist                                             | Historical growth; `AuthorizationService` is the de-facto engine                              |
+| H4      | HIGH     | Laravel scaffolding dead-weight in routes/config/bootstrap/database                                                 | Abandoned framework migration                                                                 |
+| H5      | HIGH     | Auth duplication: `Auth` helper vs `AuthService` vs middleware                                                      | Multiple generations of auth code                                                             |
+| M1..M10 | MEDIUM   | CORS origins ×4, hardcoded DB `+03:00`, God services, service-locator bag, dual naming, stale docs, untracked .dist | See PHASE3_REPORT.md                                                                          |
 
 ## 4. Request lifecycle (target, Phase 3)
 

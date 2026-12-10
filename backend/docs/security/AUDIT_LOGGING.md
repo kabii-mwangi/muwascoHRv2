@@ -9,16 +9,16 @@ The single audit entry point is `App\Services\AuditService::log(module,
 action, description, options)`. Every call persists one row in `audit_logs`
 and never throws.
 
-| Standard field | Source |
-|---|---|
-| actor `user_id` | resolved from authenticated session (never payload) |
-| actor name/role snapshot | session values captured at write time |
-| `action` / `module` | `AuditService::ACTION_*` / `MODULE_*` constants |
-| `target_type` / `target_id` / `target_name` | resource being changed |
-| `old_values` / `new_values` | before/after snapshots (sensitive-filtered) |
-| `metadata` | non-sensitive extra context |
-| `status` | `SUCCESS` / `FAILED` / `DENIED` |
-| `ip_address`, `created_at` | server-derived |
+| Standard field                              | Source                                              |
+| ------------------------------------------- | --------------------------------------------------- |
+| actor `user_id`                             | resolved from authenticated session (never payload) |
+| actor name/role snapshot                    | session values captured at write time               |
+| `action` / `module`                         | `AuditService::ACTION_*` / `MODULE_*` constants     |
+| `target_type` / `target_id` / `target_name` | resource being changed                              |
+| `old_values` / `new_values`                 | before/after snapshots (sensitive-filtered)         |
+| `metadata`                                  | non-sensitive extra context                         |
+| `status`                                    | `SUCCESS` / `FAILED` / `DENIED`                     |
+| `ip_address`, `created_at`                  | server-derived                                      |
 
 ## 2. Sensitive-field redaction
 
@@ -37,19 +37,19 @@ the actual call sites:
 
 ## 3. Coverage of security-relevant events
 
-| Event | Action constant / logger event |
-|---|---|
-| Login / logout / failed login | `ACTION_LOGIN`, `ACTION_LOGOUT`, `ACTION_LOGIN_FAILED` |
-| Password change (self / admin) | `ACTION_PASSWORD_CHANGE` |
-| User create / update / delete / status | `ACTION_CREATE/UPDATE/DELETE`, `ACTION_STATUS_CHANGE` |
-| Permission overrides | `ACTION_PERMISSION_CHANGE` (module `permission_overrides`) |
-| Employee changes | `ACTION_CREATE/UPDATE/DELETE` on module `employees` |
-| Leave decision | approve/reject/invalidate/cancel (controller audit + `logHistory`) |
-| Clock in/out | `ACTION_CLOCK_IN` / `ACTION_CLOCK_OUT` |
-| Meeting decisions | `ACTION_*` minutes + confirm/decline/cancel |
-| Report/export | `ACTION_EXPORT` |
-| Document download | audit on leave attachment download |
-| Security events | structured logger (`auth.*`, `CSRF origin check failed`, `auth.bruteforce_blocked`, `auth.session_expired`) |
+| Event                                  | Action constant / logger event                                                                              |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Login / logout / failed login          | `ACTION_LOGIN`, `ACTION_LOGOUT`, `ACTION_LOGIN_FAILED`                                                      |
+| Password change (self / admin)         | `ACTION_PASSWORD_CHANGE`                                                                                    |
+| User create / update / delete / status | `ACTION_CREATE/UPDATE/DELETE`, `ACTION_STATUS_CHANGE`                                                       |
+| Permission overrides                   | `ACTION_PERMISSION_CHANGE` (module `permission_overrides`)                                                  |
+| Employee changes                       | `ACTION_CREATE/UPDATE/DELETE` on module `employees`                                                         |
+| Leave decision                         | approve/reject/invalidate/cancel (controller audit + `logHistory`)                                          |
+| Clock in/out                           | `ACTION_CLOCK_IN` / `ACTION_CLOCK_OUT`                                                                      |
+| Meeting decisions                      | `ACTION_*` minutes + confirm/decline/cancel                                                                 |
+| Report/export                          | `ACTION_EXPORT`                                                                                             |
+| Document download                      | audit on leave attachment download                                                                          |
+| Security events                        | structured logger (`auth.*`, `CSRF origin check failed`, `auth.bruteforce_blocked`, `auth.session_expired`) |
 
 ## 4. Tamper-resistance & access
 

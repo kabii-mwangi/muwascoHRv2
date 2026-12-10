@@ -429,16 +429,16 @@ class SectionalObjectiveController extends BaseController
     private const ACTIVITY_SELECT = '
         SELECT wo.id, wo.objective, wo.section_id, wo.subsection_id, wo.cycle_ids, wo.parent_objective_id,
                pc.name AS contract_name, COALESCE(d.name, pd.name) AS department_name,
-               COALESCE(pc.department_id, ppc.department_id) AS department_id,
+               COALESCE(pc.department_id, s.department_id, ss.department_id, ppc.department_id) AS department_id,
                s.name AS section_name, ss.name AS subsection_name,
                po.objective AS parent_objective';
 
     private const ACTIVITY_JOINS = '
         FROM workplan_objectives wo
         LEFT JOIN performance_contracts pc ON wo.performance_contract_id = pc.id
-        LEFT JOIN departments d            ON pc.department_id = d.id
         LEFT JOIN sections s               ON wo.section_id = s.id
         LEFT JOIN subsections ss           ON wo.subsection_id = ss.id
+        LEFT JOIN departments d            ON d.id = COALESCE(pc.department_id, s.department_id, ss.department_id)
         LEFT JOIN workplan_objectives po   ON wo.parent_objective_id = po.id
         LEFT JOIN performance_contracts ppc ON po.performance_contract_id = ppc.id
         LEFT JOIN departments pd           ON ppc.department_id = pd.id';

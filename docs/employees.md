@@ -6,13 +6,13 @@
 
 Employee master data, the org hierarchy (departments → sections → subsections), and user accounts with hybrid role/permission assignment.
 
-| | |
-|---|---|
-| Controllers | `EmployeeController`, `DepartmentController`, `SectionController`, `SubsectionController`, `UserController` |
-| Services | `EmployeeService`, `DepartmentService`, `UserService`, `PermissionService` |
-| Repositories | `EmployeeRepository`, `DepartmentRepository`, `SectionRepository`, `UserRepository` |
-| Migrations | 005 (dependants column; **also** a second `005_sections_and_subsections` — see `database.md`), 009 (contract dates), 019 (profile picture), 003/004/014/015 (permissions) |
-| Tests | `Integration/Api/EmployeeApiTest`, `Unit/Controllers/EmployeeControllerTest`, `Unit/Repositories/EmployeeRepositoryTest`, `Unit/Services/EmployeeServiceTest` |
+|              |                                                                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Controllers  | `EmployeeController`, `DepartmentController`, `SectionController`, `SubsectionController`, `UserController`                                                               |
+| Services     | `EmployeeService`, `DepartmentService`, `UserService`, `PermissionService`                                                                                                |
+| Repositories | `EmployeeRepository`, `DepartmentRepository`, `SectionRepository`, `UserRepository`                                                                                       |
+| Migrations   | 005 (dependants column; **also** a second `005_sections_and_subsections` — see `database.md`), 009 (contract dates), 019 (profile picture), 003/004/014/015 (permissions) |
+| Tests        | `Integration/Api/EmployeeApiTest`, `Unit/Controllers/EmployeeControllerTest`, `Unit/Repositories/EmployeeRepositoryTest`, `Unit/Services/EmployeeServiceTest`             |
 
 ## Organisation hierarchy
 

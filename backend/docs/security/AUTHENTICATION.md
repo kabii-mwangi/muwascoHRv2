@@ -29,11 +29,11 @@ POST /api/auth/login
 `AuthenticationMiddleware::process()` runs before routing for every request
 not on the tiny public allowlist:
 
-| Route | Reason |
-|---|---|
-| `POST /auth/login` | credential exchange |
+| Route                        | Reason                            |
+| ---------------------------- | --------------------------------- |
+| `POST /auth/login`           | credential exchange               |
 | `POST /system/client-errors` | pre-login browser error collector |
-| `GET /consent/status` | must answer pre-session |
+| `GET /consent/status`        | must answer pre-session           |
 
 After authentication the gate revalidates **`users.is_active` from the
 database on every request** (`AuthenticationMiddleware::isAccountActive()`),
@@ -43,24 +43,24 @@ never from (possibly stale) token claims.
 
 ## 3. Password rules
 
-| Rule | Where enforced |
-|---|---|
-| Min length 8 | `Validators/AuthValidator`, `Validators/UserValidator`, service, frontend |
-| Hash at rest | `Helpers/Hash` — `PASSWORD_DEFAULT` (Argon2ID where available), bcrypt fallback cost 12 |
-| Plaintext never stored | createUser/updatePassword only ever store `Hash::make()`. The controller passes *unfiltered* payload to the audit log, but `AuditService::filterSensitive()` redacts `password`-named keys before persistence |
-| No default/reused secrets | not enforced automatically — see remaining risks |
+| Rule                      | Where enforced                                                                                                                                                                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Min length 8              | `Validators/AuthValidator`, `Validators/UserValidator`, service, frontend                                                                                                                                     |
+| Hash at rest              | `Helpers/Hash` — `PASSWORD_DEFAULT` (Argon2ID where available), bcrypt fallback cost 12                                                                                                                       |
+| Plaintext never stored    | createUser/updatePassword only ever store `Hash::make()`. The controller passes _unfiltered_ payload to the audit log, but `AuditService::filterSensitive()` redacts `password`-named keys before persistence |
+| No default/reused secrets | not enforced automatically — see remaining risks                                                                                                                                                              |
 
 ## 4. Token & session lifecycle
 
-| Event | Action |
-|---|---|
-| Login | `session_regenerate_id(true)`; httpOnly access cookie minted |
-| Refresh | refresh token validated, rotation-ready (`refresh_tokens` table) |
-| Logout | refresh tokens revoked (`JWT::revokeAllTokens`), access cookie cleared, session destroyed |
-| Password change (self) | current password verified; refresh tokens revoked; `session_regenerate_id(true)` |
-| Admin sets password | route throttled `10:900`; refresh tokens revoked |
-| User disabled | refresh tokens revoked — active sessions fail the next `is_active` gate revalidation |
-| User deleted | refresh tokens revoked |
+| Event                  | Action                                                                                    |
+| ---------------------- | ----------------------------------------------------------------------------------------- |
+| Login                  | `session_regenerate_id(true)`; httpOnly access cookie minted                              |
+| Refresh                | refresh token validated, rotation-ready (`refresh_tokens` table)                          |
+| Logout                 | refresh tokens revoked (`JWT::revokeAllTokens`), access cookie cleared, session destroyed |
+| Password change (self) | current password verified; refresh tokens revoked; `session_regenerate_id(true)`          |
+| Admin sets password    | route throttled `10:900`; refresh tokens revoked                                          |
+| User disabled          | refresh tokens revoked — active sessions fail the next `is_active` gate revalidation      |
+| User deleted           | refresh tokens revoked                                                                    |
 
 ## 5. Brute-force & abuse protection
 
@@ -73,14 +73,14 @@ never from (possibly stale) token claims.
 
 ## 6. Session cookie configuration
 
-| Setting | Value |
-|---|---|
-| HttpOnly | always on (`bootstrap.php`) |
-| SameSite | `Lax` (`.env` `SESSION_SAME_SITE`) |
-| Secure | env-driven: production template sets `SESSION_SECURE_COOKIE=true`; `.env.production.example` ships it on |
-| Lifetime | `SESSION_LIFETIME=120` minutes |
-| Idle timeout | 30 min (`SecurityMiddleware::enforceSessionTimeout`) |
-| Absolute timeout | 12 h (`SecurityMiddleware::enforceSessionTimeout`) |
+| Setting          | Value                                                                                                    |
+| ---------------- | -------------------------------------------------------------------------------------------------------- |
+| HttpOnly         | always on (`bootstrap.php`)                                                                              |
+| SameSite         | `Lax` (`.env` `SESSION_SAME_SITE`)                                                                       |
+| Secure           | env-driven: production template sets `SESSION_SECURE_COOKIE=true`; `.env.production.example` ships it on |
+| Lifetime         | `SESSION_LIFETIME=120` minutes                                                                           |
+| Idle timeout     | 30 min (`SecurityMiddleware::enforceSessionTimeout`)                                                     |
+| Absolute timeout | 12 h (`SecurityMiddleware::enforceSessionTimeout`)                                                       |
 
 ## 7. Phase 7 verification
 

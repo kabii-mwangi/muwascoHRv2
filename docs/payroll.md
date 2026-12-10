@@ -8,12 +8,12 @@ A payroll **register**, not a full payroll engine: payroll periods and payroll r
 
 ## Endpoints
 
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/payroll/periods` | List payroll periods |
-| POST | `/payroll/periods` | Create a payroll period |
-| GET | `/payroll/records` | List payroll records (filterable) |
-| POST | `/payroll/records` | Create a payroll record |
+| Method | Path               | Purpose                           |
+| ------ | ------------------ | --------------------------------- |
+| GET    | `/payroll/periods` | List payroll periods              |
+| POST   | `/payroll/periods` | Create a payroll period           |
+| GET    | `/payroll/records` | List payroll records (filterable) |
+| POST   | `/payroll/records` | Create a payroll record           |
 
 Controller: `App\Controllers\HR\PayrollController`. No dedicated repository/service layer exists for payroll yet — it works directly over the payroll tables (see `database.md`).
 

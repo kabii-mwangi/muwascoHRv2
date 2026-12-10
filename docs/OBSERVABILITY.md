@@ -35,29 +35,29 @@ the user-facing reference code on crash screens.
 
 ### Component map (backend)
 
-| File | Role |
-|---|---|
-| `backend/config/observability.php` | All thresholds/toggles (env-overridable). |
-| `app/Services/ErrorTracking/RequestIdService.php` | Mints/validates ids; response header emission. |
-| `app/Services/ErrorTracking/RequestSanitizer.php` | Recursive redaction → `[REDACTED]`. |
-| `app/Services/ErrorTracking/ErrorFingerprint.php` | Grouping key (readable slug + SHA-256). |
-| `app/Services/ErrorTracking/SeverityClassifier.php` | Severity/category rules. |
-| `app/Services/ErrorTracking/ErrorTrackerService.php` | Capture entry point: pipeline, counters, alerting, retention. |
-| `backend/bootstrap.php` | Id init; global exception handler → tracker + envelope; shutdown hooks (fatals, slow requests). |
-| `app/Responses/JsonResponse.php` | Emits `X-Request-ID` on every JSON response. |
-| `app/Controllers/System/MonitoringController.php` | Dashboard + client-collector REST API. |
-| `backend/cron/error_retention.php` | Nightly retention sweep (CLI). |
+| File                                                 | Role                                                                                            |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `backend/config/observability.php`                   | All thresholds/toggles (env-overridable).                                                       |
+| `app/Services/ErrorTracking/RequestIdService.php`    | Mints/validates ids; response header emission.                                                  |
+| `app/Services/ErrorTracking/RequestSanitizer.php`    | Recursive redaction → `[REDACTED]`.                                                             |
+| `app/Services/ErrorTracking/ErrorFingerprint.php`    | Grouping key (readable slug + SHA-256).                                                         |
+| `app/Services/ErrorTracking/SeverityClassifier.php`  | Severity/category rules.                                                                        |
+| `app/Services/ErrorTracking/ErrorTrackerService.php` | Capture entry point: pipeline, counters, alerting, retention.                                   |
+| `backend/bootstrap.php`                              | Id init; global exception handler → tracker + envelope; shutdown hooks (fatals, slow requests). |
+| `app/Responses/JsonResponse.php`                     | Emits `X-Request-ID` on every JSON response.                                                    |
+| `app/Controllers/System/MonitoringController.php`    | Dashboard + client-collector REST API.                                                          |
+| `backend/cron/error_retention.php`                   | Nightly retention sweep (CLI).                                                                  |
 
 ### Component map (frontend)
 
-| File | Role |
-|---|---|
-| `src/utils/errorReporting.ts` | Correlation-id store, device context, rate-limited reporter (plain `fetch`). |
-| `src/api/client.ts` | Interceptors: stamp id, adopt server id, auto-report 5xx/network only. |
-| `src/components/ErrorBoundary.jsx` | Global React crash catcher → friendly reference screen. |
-| `src/pages/settings/ErrorMonitoring.tsx` | Dashboard (Overview / Errors / Performance). |
-| `src/api/services/errorTrackingService.ts` | Typed API client for the dashboard. |
-| `src/components/settings/SettingsLayout.jsx` | RBAC-gated “System Monitor” tab. |
+| File                                         | Role                                                                         |
+| -------------------------------------------- | ---------------------------------------------------------------------------- |
+| `src/utils/errorReporting.ts`                | Correlation-id store, device context, rate-limited reporter (plain `fetch`). |
+| `src/api/client.ts`                          | Interceptors: stamp id, adopt server id, auto-report 5xx/network only.       |
+| `src/components/ErrorBoundary.jsx`           | Global React crash catcher → friendly reference screen.                      |
+| `src/pages/settings/ErrorMonitoring.tsx`     | Dashboard (Overview / Errors / Performance).                                 |
+| `src/api/services/errorTrackingService.ts`   | Typed API client for the dashboard.                                          |
+| `src/components/settings/SettingsLayout.jsx` | RBAC-gated “System Monitor” tab.                                             |
 
 ## 2. Automatic interception — zero controller try/catch
 
@@ -66,7 +66,7 @@ No business code logs errors manually. Three global nets cover everything:
 1. **Uncaught exceptions** — `set_exception_handler` in `bootstrap.php`
    (controllers, services, middleware, everything below `api.php`). Emits the
    standardized envelope `{success:false, message, error:{code, request_id,
-   reference}}` — never stack traces, SQL or paths in production.
+reference}}` — never stack traces, SQL or paths in production.
 2. **PHP fatals** (`E_ERROR/E_PARSE/E_CORE_ERROR/E_COMPILE_ERROR`) —
    shutdown hook converts `error_get_last()` into a captured event.
 3. **Slow requests** — same hook measures wall time; only events at/above
@@ -97,13 +97,13 @@ response is never affected by monitoring failures (verified by
 
 ## 3. Database schema (migration `031_error_tracking.sql`)
 
-| Table | Purpose | Notes |
-|---|---|---|
-| `error_groups` | One row per unique fingerprint; lifecycle owner. | UNIQUE `fingerprint_hash`; readable `fingerprint`; counters; assignment/resolution; `last_notified_at` cooldown. |
-| `application_errors` | Individual occurrences (server/client/job). | `error_uuid` ERR-YYYYMMDD-XXXXXX; FK→group; `request_id`; RESTRICTED columns (`stack_trace`, `request_payload/query/headers`); client context (`url`, `component`, `browser*`, `device_type`, `screen_size`). |
-| `error_group_users` | Exact distinct affected users per group. | UNIQUE(group,user) + `INSERT IGNORE` ⇒ O(1) new-user detection. |
-| `performance_events` | Slow requests/cron only (≥ warning_ms). | `duration_ms`, `threshold_level`, `request_id`, memory. |
-| `audit_logs` | *(existing)* gained `request_id` in migration 026 — the correlation bridge. |
+| Table                | Purpose                                                                     | Notes                                                                                                                                                                                                         |
+| -------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `error_groups`       | One row per unique fingerprint; lifecycle owner.                            | UNIQUE `fingerprint_hash`; readable `fingerprint`; counters; assignment/resolution; `last_notified_at` cooldown.                                                                                              |
+| `application_errors` | Individual occurrences (server/client/job).                                 | `error_uuid` ERR-YYYYMMDD-XXXXXX; FK→group; `request_id`; RESTRICTED columns (`stack_trace`, `request_payload/query/headers`); client context (`url`, `component`, `browser*`, `device_type`, `screen_size`). |
+| `error_group_users`  | Exact distinct affected users per group.                                    | UNIQUE(group,user) + `INSERT IGNORE` ⇒ O(1) new-user detection.                                                                                                                                               |
+| `performance_events` | Slow requests/cron only (≥ warning_ms).                                     | `duration_ms`, `threshold_level`, `request_id`, memory.                                                                                                                                                       |
+| `audit_logs`         | _(existing)_ gained `request_id` in migration 026 — the correlation bridge. |
 
 Indexes cover every dashboard path: `request_id`,
 `(error_group_id, created_at)`, `(fingerprint_hash, created_at)`,
@@ -156,13 +156,13 @@ recomputes only when a genuinely new user appears.
 Module `system_errors` added to `backend/config/permissions.php` and seeded
 in migration 031:
 
-| Action | Grants | super_admin | hr_manager |
-|---|---|---|---|
-| `view` | Dashboards, lists, detail pages | ✅ | ✅ |
-| `manage` | Status / severity changes | ✅ | ✅ |
-| `assign` | Assign a developer | ✅ | — |
-| `resolve` | Resolution notes, fixed version, resolving statuses | ✅ | ✅ |
-| `view_sensitive` | Stack traces + sanitized payloads/headers | ✅ | — |
+| Action           | Grants                                              | super_admin | hr_manager |
+| ---------------- | --------------------------------------------------- | ----------- | ---------- |
+| `view`           | Dashboards, lists, detail pages                     | ✅          | ✅         |
+| `manage`         | Status / severity changes                           | ✅          | ✅         |
+| `assign`         | Assign a developer                                  | ✅          | —          |
+| `resolve`        | Resolution notes, fixed version, resolving statuses | ✅          | ✅         |
+| `view_sensitive` | Stack traces + sanitized payloads/headers           | ✅          | —          |
 
 Without `view_sensitive`, RESTRICTED fields are returned as `[RESTRICTED]`
 (server-side masking in `MonitoringController::show()`). The SPA tab itself is
@@ -183,21 +183,27 @@ Crontab: `30 2 * * * php /path/to/hrdemo/backend/cron/error_retention.php`
 
 ## 9. API endpoints
 
-| Method & path | Permission | Purpose |
-|---|---|---|
-| `GET  /api/system/errors/stats` | view | Overview cards, 24h series, by-severity/module, top endpoints, spikes. |
-| `GET  /api/system/errors/groups` | view | Paginated groups; filters: severity, status, module, environment, assigned_to, search, date range; sortable. |
-| `GET  /api/system/errors/{uuid\|groupId}` | view | Occurrence detail + group + siblings + correlated audit events + performance event. Accepts occurrence uuid OR numeric group id. |
-| `POST /api/system/errors/groups/{id}/manage` | manage/assign/resolve | Lifecycle transitions; each change audited. |
-| `POST /api/system/client-errors` | public (any user) | SPA error collector; re-sanitized server-side; never rejects the client. |
-| `GET  /api/system/performance` | view | Slow-request events + 24h summary + thresholds. |
-| `GET  /api/system/health` | view | DB latency, hourly error pressure, open criticals, deployment identity. |
+| Method & path                                | Permission            | Purpose                                                                                                                          |
+| -------------------------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `GET  /api/system/errors/stats`              | view                  | Overview cards, 24h series, by-severity/module, top endpoints, spikes.                                                           |
+| `GET  /api/system/errors/groups`             | view                  | Paginated groups; filters: severity, status, module, environment, assigned_to, search, date range; sortable.                     |
+| `GET  /api/system/errors/{uuid\|groupId}`    | view                  | Occurrence detail + group + siblings + correlated audit events + performance event. Accepts occurrence uuid OR numeric group id. |
+| `POST /api/system/errors/groups/{id}/manage` | manage/assign/resolve | Lifecycle transitions; each change audited.                                                                                      |
+| `POST /api/system/client-errors`             | public (any user)     | SPA error collector; re-sanitized server-side; never rejects the client.                                                         |
+| `GET  /api/system/performance`               | view                  | Slow-request events + 24h summary + thresholds.                                                                                  |
+| `GET  /api/system/health`                    | view                  | DB latency, hourly error pressure, open criticals, deployment identity.                                                          |
 
 Standard envelope everywhere:
+
 ```json
-{ "success": false,
+{
+  "success": false,
   "message": "An unexpected error occurred.",
-  "error": { "code": "INTERNAL_SERVER_ERROR", "request_id": "req_01K3X7J8Q2A9…" } }
+  "error": {
+    "code": "INTERNAL_SERVER_ERROR",
+    "request_id": "req_01K3X7J8Q2A9…"
+  }
+}
 ```
 
 ## 10. Frontend integration
@@ -238,12 +244,12 @@ jump straight into the filtered group list.
 
 ## 13. Troubleshooting quick reference
 
-| Symptom | Where to look |
-|---|---|
-| “Employee couldn’t clock in” report | Dashboard ▸ Errors ▸ search module `Attendance`; open group → Request section → copy Request ID → audit trail rows share it. |
-| Error spike after deploy | Overview spikes panel + version badge mismatch on detail (“occurred on v…”). |
-| Tracker suspected broken | `storage/logs/error.log` lines `[ErrorTracker][FALLBACK]` / `[ErrorTracker] capture failed`. App keeps working regardless. |
-| Sensitive data worry | All captures pass `RequestSanitizer`; keys matching password/token/secret/api-key/etc. become `[REDACTED]`; headers reduced to an allow-list; unit-tested. |
+| Symptom                             | Where to look                                                                                                                                              |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| “Employee couldn’t clock in” report | Dashboard ▸ Errors ▸ search module `Attendance`; open group → Request section → copy Request ID → audit trail rows share it.                               |
+| Error spike after deploy            | Overview spikes panel + version badge mismatch on detail (“occurred on v…”).                                                                               |
+| Tracker suspected broken            | `storage/logs/error.log` lines `[ErrorTracker][FALLBACK]` / `[ErrorTracker] capture failed`. App keeps working regardless.                                 |
+| Sensitive data worry                | All captures pass `RequestSanitizer`; keys matching password/token/secret/api-key/etc. become `[REDACTED]`; headers reduced to an allow-list; unit-tested. |
 
 ## 14. Tests
 

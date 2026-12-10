@@ -69,6 +69,16 @@ class LeaveTypeSeeder extends Seeder
                 'is_active' => 1,
                 'created_at' => date('Y-m-d H:i:s'),
             ],
+            [
+                'name' => 'Terminal Leave',
+                'description' => '30 calendar days for employees older than 55',
+                'days_allowed' => 30,
+                'counts_weekends' => 1,
+                'count_holidays' => 1,
+                'deducted_from_annual' => 0,
+                'is_active' => 1,
+                'created_at' => date('Y-m-d H:i:s'),
+            ],
         ]);
     }
 }

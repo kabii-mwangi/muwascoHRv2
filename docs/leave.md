@@ -6,14 +6,14 @@
 
 Leave applications with document attachments, delegate selection, financial-year balances, a team leave roster, and a full reporting module.
 
-| | |
-|---|---|
-| Controllers | `LeaveController`, `LeaveRosterController`, `LeaveReportController`, `HR\FinancialYearController`, `HR\HolidayController` |
-| Services | `LeaveService`, `LeaveApplicationService`, `LeaveApprovalService`, `LeaveWorkflowService`, `LeaveCalculationService`, `LeaveAttachmentService`, `LeaveDocumentService`, `LeaveProfileService`, `DelegateService`, `FinancialYearService`, `HolidayService` |
-| Repositories | `LeaveRepository`, `HolidayRepository` |
-| Migrations | 001 (attachments), 007 (financial years), 011 (application documents), 012 (delegates), 018 (leave roster), 032 (report indexes) |
-| Tests | `LeaveValidationTest`, `LeaveDateCalculationTest`, `LeaveReportQueryServiceTest`, `LeaveRoleBasedAccessTest` |
-| Frontend | Leave pages (apply / my leave / manage), Leave Reports |
+|              |                                                                                                                                                                                                                                                            |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Controllers  | `LeaveController`, `LeaveRosterController`, `LeaveReportController`, `HR\FinancialYearController`, `HR\HolidayController`                                                                                                                                  |
+| Services     | `LeaveService`, `LeaveApplicationService`, `LeaveApprovalService`, `LeaveWorkflowService`, `LeaveCalculationService`, `LeaveAttachmentService`, `LeaveDocumentService`, `LeaveProfileService`, `DelegateService`, `FinancialYearService`, `HolidayService` |
+| Repositories | `LeaveRepository`, `HolidayRepository`                                                                                                                                                                                                                     |
+| Migrations   | 001 (attachments), 007 (financial years), 011 (application documents), 012 (delegates), 018 (leave roster), 032 (report indexes)                                                                                                                           |
+| Tests        | `LeaveValidationTest`, `LeaveDateCalculationTest`, `LeaveReportQueryServiceTest`, `LeaveRoleBasedAccessTest`                                                                                                                                               |
+| Frontend     | Leave pages (apply / my leave / manage), Leave Reports                                                                                                                                                                                                     |
 
 ## Workflow
 
@@ -24,7 +24,7 @@ Leave applications with document attachments, delegate selection, financial-year
 5. **Roster** — `LeaveRosterController` (migration 018) publishes who is away and when, so teams can plan cover.
 6. **Report** — the Leave Reports module (see [reports.md](reports.md)) summarises by type / department / status / duration with export.
 
-> The authoritative endpoint list (apply, manage, delegates, calculate, documents, plus approval transitions) is in the *Leave* section of [API_REFERENCE.md](API_REFERENCE.md).
+> The authoritative endpoint list (apply, manage, delegates, calculate, documents, plus approval transitions) is in the _Leave_ section of [API_REFERENCE.md](API_REFERENCE.md).
 
 ## Eligibility & calculation
 
@@ -41,6 +41,7 @@ Leave applications with document attachments, delegate selection, financial-year
 
 - Leave balances are scoped to financial years (`admin/financial-years*` endpoints, `FinancialYearService`); year rollover and allocations are admin operations.
 - Public holidays come from the Holidays module (`HolidayController`, migration 010) and are excluded from working-day calculations and roster views.
+- Terminal Leave is allocated as 30 days only to employees older than 55. Its leave-type configuration counts calendar days, including weekends and public holidays.
 
 ## Related historical notes
 
@@ -50,7 +51,6 @@ The one-off fix log `LEAVE_APPLICATION_ENHANCEMENT.md` (archived under [archive/
 
 - Approval routing supports delegates, but there is no configurable multi-level approval chain UI — the chain is enforced in `LeaveWorkflowService`.
 - No leave cancellation-after-approval workflow beyond admin correction; balances reconcile through the financial-year allocation endpoints.
-
 
 ## Phase 5 update (workflow state machine)
 
@@ -68,4 +68,3 @@ The one-off fix log `LEAVE_APPLICATION_ENHANCEMENT.md` (archived under [archive/
 - Service-layer database errors no longer leak exception messages; clients get
   safe messages while `logger()` keeps full context.
 - Unit tests: `backend/tests/Unit/Services/Leave/`.
-

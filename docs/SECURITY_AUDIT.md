@@ -25,7 +25,7 @@ The application has a **solid foundation**: prepared statements everywhere (SQLi
 
 However, the audit found **4 critical, 7 high, 7 medium, and 4 low severity issues** that must be addressed before production.
 
-The most severe issue is an **authentication bypass**: `AuthService::generateToken()` produces an *unsigned, base64-encoded JSON blob* instead of a signed JWT, and `Auth::authenticateFromToken()` trusts it without verifying a signature. Combined with the default `JWT_SECRET` in `.env` and `APP_DEBUG=true`, an attacker can forge a `super_admin` token and call any API endpoint.
+The most severe issue is an **authentication bypass**: `AuthService::generateToken()` produces an _unsigned, base64-encoded JSON blob_ instead of a signed JWT, and `Auth::authenticateFromToken()` trusts it without verifying a signature. Combined with the default `JWT_SECRET` in `.env` and `APP_DEBUG=true`, an attacker can forge a `super_admin` token and call any API endpoint.
 
 A second architectural problem is that **none of the three auth middlewares are actually invoked** — the running `api.php` router performs zero middleware execution, and authentication depends on every controller remembering to call `getUserId()` inline. This is fragile and inconsistent.
 
@@ -37,23 +37,23 @@ The `backend/app/Middleware` directory contains **three authentication-related m
 
 ### 2.1 The three middlewares
 
-| # | Middleware | Pattern | Responsibilities | Status |
-|---|-----------|---------|-----------------|--------|
-| 1 | `AuthenticationMiddleware` | Extends `BaseMiddleware` (pipeline `handle(callable $next)`) | Calls `Auth::check()` (session + JWT fallback), returns JSON 401 for API or redirects to login, updates `last_activity` | **Dead code** — never referenced anywhere |
-| 2 | `AuthMiddleware` | Static utility class (no interface) | `requireAuth()`, `requireRole()`, `requirePermission()` using direct `$_SESSION` checks + `JWT::getAuthenticatedUser()` fallback | **Dead code** — never referenced |
-| 3 | `AuthorizationMiddleware` | Extends `BaseMiddleware` (pipeline) | Reads `permission_resource` / `permission_action` from GET/POST (**client-supplied**), checks via `AuthorizationService->hasPermission()` | **Dead code** — never referenced |
+| #   | Middleware                 | Pattern                                                      | Responsibilities                                                                                                                          | Status                                    |
+| --- | -------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| 1   | `AuthenticationMiddleware` | Extends `BaseMiddleware` (pipeline `handle(callable $next)`) | Calls `Auth::check()` (session + JWT fallback), returns JSON 401 for API or redirects to login, updates `last_activity`                   | **Dead code** — never referenced anywhere |
+| 2   | `AuthMiddleware`           | Static utility class (no interface)                          | `requireAuth()`, `requireRole()`, `requirePermission()` using direct `$_SESSION` checks + `JWT::getAuthenticatedUser()` fallback          | **Dead code** — never referenced          |
+| 3   | `AuthorizationMiddleware`  | Extends `BaseMiddleware` (pipeline)                          | Reads `permission_resource` / `permission_action` from GET/POST (**client-supplied**), checks via `AuthorizationService->hasPermission()` | **Dead code** — never referenced          |
 
 ### 2.2 Why do they exist?
 
 This is **legacy layering** — multiple iterations added auth protection at different stages:
 
-- **`AuthMiddleware` (static)** — the *oldest* pattern. Static helpers meant to be called at the top of legacy PHP pages before the React SPA split.
+- **`AuthMiddleware` (static)** — the _oldest_ pattern. Static helpers meant to be called at the top of legacy PHP pages before the React SPA split.
 - **`AuthenticationMiddleware` (pipeline)** — added when the middleware-pipeline abstraction (`BaseMiddleware` + `MiddlewareInterface`) was introduced. Wraps the old logic in the `handle(callable $next)` contract.
-- **`AuthorizationMiddleware` (pipeline)** — added to formalize *permission-based* authorization via `AuthorizationService` (see finding F-12 for the client-parameter risk).
+- **`AuthorizationMiddleware` (pipeline)** — added to formalize _permission-based_ authorization via `AuthorizationService` (see finding F-12 for the client-parameter risk).
 
 None were ever wired into `api.php`, `index.php`, or `backend/bootstrap.php`. There is **no middleware dispatcher**. The Laravel-style `backend/routes/routes/api.php` references a `jwt.auth` alias but **that routes file is not the running router** — the active router is `api.php`, which executes no middleware at all.
 
-### 2.3 The *actual* authentication path
+### 2.3 The _actual_ authentication path
 
 ```
 api.php (router, no middleware)
@@ -86,6 +86,7 @@ api.php (router)
 ```
 
 Concretely:
+
 - Wire `SecurityMiddleware::run()` into `api.php` for all routes.
 - Wire `AuthenticationMiddleware` for all routes except `/auth/login` (and possibly `/auth/refresh`).
 - **Rewrite** `AuthorizationMiddleware::getRequiredPermission()` to derive resource/action from a **server-side route map**.
@@ -128,82 +129,82 @@ Service layer → Repository → Database (MySQLi prepared statements)
 
 ### 4.1 Access Control & Authentication
 
-| Control | Status | Evidence / Notes |
-|---------|--------|------------------|
-| Password hashing | ✅ **Strong** | `Hash.php`: Argon2ID (64MB, 4 iter) fallback bcrypt (cost 12) |
-| SQL injection | ✅ **Protected** | `Database.php`: all queries via prepared statements (`prepare` + `bind_param`) |
-| Session cookies HttpOnly | ✅ | `bootstrap.php`: `httponly => true` |
-| Session cookies SameSite | ✅ | `bootstrap.php`: `Lax`/`None` (HTTPS) |
-| Session cookies Secure flag | ⚠️ **Partial** | Only when HTTPS detected; `.env` sets `SESSION_SECURE_COOKIE=false` |
-| Session fixation protection | ❌ **Missing** | No `session_regenerate_id()` on login |
-| Session idle/absolute timeout | ❌ **Missing** | `last_activity` tracked but never enforced |
-| JWT signature verification | ❌ **CRITICAL** | `Auth::authenticateFromToken()` decodes unsigned base64 JSON (F-01) |
-| JWT secret strength | ❌ **CRITICAL** | Default `REDACTED_ROTATE` in `.env` (F-02) |
-| Centralized auth middleware | ❌ **CRITICAL** | `api.php` executes no middleware; per-controller checks (F-04) |
-| Authorization (RBAC) | ✅ **Present** | `RBAC.php` + `AuthorizationService.php` (hybrid: role + user overrides, deny-over-grant) |
-| Authorization on every endpoint | ⚠️ **Partial** | Relies on per-controller `requirePermission()` discipline |
-| Login brute-force rate limit | ❌ **Missing** | `checkRateLimit()` exists but never invoked (F-06) |
-| MFA / TOTP | ❌ **Missing** | `FEATURE_MFA=false` in `.env` |
-| Account lockout | ❌ **Missing** | No lockout after N failed attempts |
-| Remember-me security | ⚠️ **Broken/insecure** | Cookie secure=false, token not stored server-side, never validated (F-10) |
+| Control                         | Status                 | Evidence / Notes                                                                         |
+| ------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------- |
+| Password hashing                | ✅ **Strong**          | `Hash.php`: Argon2ID (64MB, 4 iter) fallback bcrypt (cost 12)                            |
+| SQL injection                   | ✅ **Protected**       | `Database.php`: all queries via prepared statements (`prepare` + `bind_param`)           |
+| Session cookies HttpOnly        | ✅                     | `bootstrap.php`: `httponly => true`                                                      |
+| Session cookies SameSite        | ✅                     | `bootstrap.php`: `Lax`/`None` (HTTPS)                                                    |
+| Session cookies Secure flag     | ⚠️ **Partial**         | Only when HTTPS detected; `.env` sets `SESSION_SECURE_COOKIE=false`                      |
+| Session fixation protection     | ❌ **Missing**         | No `session_regenerate_id()` on login                                                    |
+| Session idle/absolute timeout   | ❌ **Missing**         | `last_activity` tracked but never enforced                                               |
+| JWT signature verification      | ❌ **CRITICAL**        | `Auth::authenticateFromToken()` decodes unsigned base64 JSON (F-01)                      |
+| JWT secret strength             | ❌ **CRITICAL**        | Default `REDACTED_ROTATE` in `.env` (F-02)                                               |
+| Centralized auth middleware     | ❌ **CRITICAL**        | `api.php` executes no middleware; per-controller checks (F-04)                           |
+| Authorization (RBAC)            | ✅ **Present**         | `RBAC.php` + `AuthorizationService.php` (hybrid: role + user overrides, deny-over-grant) |
+| Authorization on every endpoint | ⚠️ **Partial**         | Relies on per-controller `requirePermission()` discipline                                |
+| Login brute-force rate limit    | ❌ **Missing**         | `checkRateLimit()` exists but never invoked (F-06)                                       |
+| MFA / TOTP                      | ❌ **Missing**         | `FEATURE_MFA=false` in `.env`                                                            |
+| Account lockout                 | ❌ **Missing**         | No lockout after N failed attempts                                                       |
+| Remember-me security            | ⚠️ **Broken/insecure** | Cookie secure=false, token not stored server-side, never validated (F-10)                |
 
 ### 4.2 Data Protection & Transport
 
-| Control | Status | Evidence / Notes |
-|---------|--------|------------------|
-| HTTP→HTTPS redirect | ❌ **Missing** | Commented out in `.htaccess` |
-| HSTS | ⚠️ **Partial** | Only when `HTTPS` detected + commented out in `.htaccess` |
-| Token storage (frontend) | ❌ **HIGH** | JWT in `localStorage` → XSS-exposed (F-05) |
-| Sensitive files blocked | ✅ | `.env`, `.sql`, `.log`, `.md`, `.lock`, `composer.json` denied in `.htaccess` |
-| Directory listing | ✅ | `Options -Indexes` |
-| Error display | ✅ | `display_errors=0` globally |
-| Debug info in API errors | ❌ **HIGH** | `APP_DEBUG=true` → full file/line/trace returned to clients (F-03) |
-| DB credentials | ⚠️ | Defaults `root`/`root` in `.env` (dev only; must change in prod) |
-| PII redaction in logs | ❌ **HIGH** | Emails, roles, password-verify status logged (F-11) |
+| Control                  | Status         | Evidence / Notes                                                              |
+| ------------------------ | -------------- | ----------------------------------------------------------------------------- |
+| HTTP→HTTPS redirect      | ❌ **Missing** | Commented out in `.htaccess`                                                  |
+| HSTS                     | ⚠️ **Partial** | Only when `HTTPS` detected + commented out in `.htaccess`                     |
+| Token storage (frontend) | ❌ **HIGH**    | JWT in `localStorage` → XSS-exposed (F-05)                                    |
+| Sensitive files blocked  | ✅             | `.env`, `.sql`, `.log`, `.md`, `.lock`, `composer.json` denied in `.htaccess` |
+| Directory listing        | ✅             | `Options -Indexes`                                                            |
+| Error display            | ✅             | `display_errors=0` globally                                                   |
+| Debug info in API errors | ❌ **HIGH**    | `APP_DEBUG=true` → full file/line/trace returned to clients (F-03)            |
+| DB credentials           | ⚠️             | Defaults `root`/`root` in `.env` (dev only; must change in prod)              |
+| PII redaction in logs    | ❌ **HIGH**    | Emails, roles, password-verify status logged (F-11)                           |
 
 ### 4.3 XSS, CSRF & Injection
 
-| Control | Status | Evidence / Notes |
-|---------|--------|------------------|
-| Output escaping helper | ✅ | `SecurityMiddleware::e()` (`htmlspecialchars`, ENT_QUOTES, UTF-8) |
-| Input sanitization helper | ✅ | `SecurityMiddleware::sanitizeInput()` (strip_tags, trim, null-byte removal) |
-| CSRF token generation | ✅ | `SecurityMiddleware::ensureCsrfToken()` (32-byte random) |
-| CSRF token validation applied | ❌ **Missing** | `validateCsrfToken()` never called (F-07) |
-| CSP header | ⚠️ **Weak** | `'unsafe-inline'` for scripts; CDNs whitelisted (F-14) |
-| X-Frame-Options | ✅ | `DENY` in `.htaccess` + CSP `frame-ancestors 'none'` |
-| X-Content-Type-Options | ✅ | `nosniff` |
-| Referrer-Policy | ✅ | `strict-origin-when-cross-origin` |
-| Permissions-Policy | ✅ | geolocation=(self), mic/camera=() |
-| COOP / CORP headers | ❌ **Missing** | Not set (F-16) |
-| JSON body validation | ❌ **Missing** | `getJsonBody()` accepts any JSON, no depth/size limits (F-13) |
-| File upload validation | ✅ | `SecurityMiddleware::validateFileUpload()` (size, extension, image MIME) |
+| Control                       | Status         | Evidence / Notes                                                            |
+| ----------------------------- | -------------- | --------------------------------------------------------------------------- |
+| Output escaping helper        | ✅             | `SecurityMiddleware::e()` (`htmlspecialchars`, ENT_QUOTES, UTF-8)           |
+| Input sanitization helper     | ✅             | `SecurityMiddleware::sanitizeInput()` (strip_tags, trim, null-byte removal) |
+| CSRF token generation         | ✅             | `SecurityMiddleware::ensureCsrfToken()` (32-byte random)                    |
+| CSRF token validation applied | ❌ **Missing** | `validateCsrfToken()` never called (F-07)                                   |
+| CSP header                    | ⚠️ **Weak**    | `'unsafe-inline'` for scripts; CDNs whitelisted (F-14)                      |
+| X-Frame-Options               | ✅             | `DENY` in `.htaccess` + CSP `frame-ancestors 'none'`                        |
+| X-Content-Type-Options        | ✅             | `nosniff`                                                                   |
+| Referrer-Policy               | ✅             | `strict-origin-when-cross-origin`                                           |
+| Permissions-Policy            | ✅             | geolocation=(self), mic/camera=()                                           |
+| COOP / CORP headers           | ❌ **Missing** | Not set (F-16)                                                              |
+| JSON body validation          | ❌ **Missing** | `getJsonBody()` accepts any JSON, no depth/size limits (F-13)               |
+| File upload validation        | ✅             | `SecurityMiddleware::validateFileUpload()` (size, extension, image MIME)    |
 
 ### 4.4 Infrastructure & Configuration
 
-| Control | Status | Evidence / Notes |
-|---------|--------|------------------|
-| Environment separation | ❌ **HIGH** | `APP_ENV=development`, `APP_DEBUG=true` committed in `.env` (F-03) |
-| Rate limiting (general) | ⚠️ **Exists, unused** | `checkRateLimit()` in `SecurityMiddleware` |
-| CORS allowlist | ⚠️ **Dev-focused** | Hardcoded `localhost:5173/3000/localhost` origins (F-15) |
-| Security logging | ⚠️ **Missing** | No `logSecurityEvent()`; PII leaks in current logs |
-| Error handler | ✅ | `set_exception_handler` → logs + safe JSON |
-| Composer dev dependencies in prod | ⚠️ | `phpunit`, `phpstan`, `phpcs`, `mockery` in `require-dev` |
-| Gzip + cache headers | ✅ | `.htaccess` mod_deflate/mod_expires |
+| Control                           | Status                | Evidence / Notes                                                   |
+| --------------------------------- | --------------------- | ------------------------------------------------------------------ |
+| Environment separation            | ❌ **HIGH**           | `APP_ENV=development`, `APP_DEBUG=true` committed in `.env` (F-03) |
+| Rate limiting (general)           | ⚠️ **Exists, unused** | `checkRateLimit()` in `SecurityMiddleware`                         |
+| CORS allowlist                    | ⚠️ **Dev-focused**    | Hardcoded `localhost:5173/3000/localhost` origins (F-15)           |
+| Security logging                  | ⚠️ **Missing**        | No `logSecurityEvent()`; PII leaks in current logs                 |
+| Error handler                     | ✅                    | `set_exception_handler` → logs + safe JSON                         |
+| Composer dev dependencies in prod | ⚠️                    | `phpunit`, `phpstan`, `phpcs`, `mockery` in `require-dev`          |
+| Gzip + cache headers              | ✅                    | `.htaccess` mod_deflate/mod_expires                                |
 
 ### 4.5 OWASP Top 10 (2021) Mapping
 
-| OWASP Category | Status | Notes |
-|----------------|--------|-------|
-| A01 Broken Access Control | ❌ **High risk** | No central auth enforcement; client-controlled permission params (latent) |
-| A02 Cryptographic Failures | ❌ **Critical** | Unsigned forgeable tokens; default JWT secret; no HTTPS enforcement |
-| A03 Injection | ✅ Protected | Prepared statements everywhere |
-| A04 Insecure Design | ⚠️ | No login rate limit, no MFA, no session timeout |
-| A05 Security Misconfiguration | ❌ **High** | `APP_DEBUG=true`; RBAC dev-mode "allow all"; deprecated header |
-| A06 Vulnerable Components | ⚠️ | Run `composer audit` |
-| A07 Identification & Auth Failures | ❌ **Critical** | Unsigned tokens + no rate limit + no session regeneration |
-| A08 Software & Data Integrity | ⚠️ | No signed releases/CI signing |
-| A09 Logging & Monitoring | ⚠️ | Logs exist; no security-event log, PII leakage |
-| A10 SSRF | ✅ N/A | No server-side URL fetching |
+| OWASP Category                     | Status           | Notes                                                                     |
+| ---------------------------------- | ---------------- | ------------------------------------------------------------------------- |
+| A01 Broken Access Control          | ❌ **High risk** | No central auth enforcement; client-controlled permission params (latent) |
+| A02 Cryptographic Failures         | ❌ **Critical**  | Unsigned forgeable tokens; default JWT secret; no HTTPS enforcement       |
+| A03 Injection                      | ✅ Protected     | Prepared statements everywhere                                            |
+| A04 Insecure Design                | ⚠️               | No login rate limit, no MFA, no session timeout                           |
+| A05 Security Misconfiguration      | ❌ **High**      | `APP_DEBUG=true`; RBAC dev-mode "allow all"; deprecated header            |
+| A06 Vulnerable Components          | ⚠️               | Run `composer audit`                                                      |
+| A07 Identification & Auth Failures | ❌ **Critical**  | Unsigned tokens + no rate limit + no session regeneration                 |
+| A08 Software & Data Integrity      | ⚠️               | No signed releases/CI signing                                             |
+| A09 Logging & Monitoring           | ⚠️               | Logs exist; no security-event log, PII leakage                            |
+| A10 SSRF                           | ✅ N/A           | No server-side URL fetching                                               |
 
 ---
 
@@ -212,17 +213,20 @@ Service layer → Repository → Database (MySQLi prepared statements)
 ### 🔴 CRITICAL
 
 #### F-01 — Authentication bypass via unsigned, forgeable tokens
+
 - **File:** `backend/app/Services/AuthService.php` (lines 323–336), `backend/app/Helpers/Auth.php` (lines 60–107)
 - **Issue:** `generateToken()` returns `base64_encode(json_encode($payload))` — no signature, no HMAC. `Auth::authenticateFromToken()` decodes it and trusts `user_id`, `role`, `email` without any integrity check.
 - **Exploit:** Send `Authorization: Bearer <base64_encode(json_encode(['user_id'=>1,'email'=>'admin@x.com','role'=>'super_admin','exp'=>time()+999999]))>` → full admin access on any endpoint relying on `Auth::check()`.
 - **Fix:** Use `JWT::generateAccessToken($user)` (HS256 via `firebase/php-jwt`) and validate with `JWT::validateToken()` → verify `type === 'access'`, issuer, exp. Remove the base64 fallback in `Auth::authenticateFromToken()`.
 
 #### F-02 — Default JWT secret committed
+
 - **File:** `.env` (line 17)
 - **Issue:** `JWT_SECRET=REDACTED_ROTATE` is publicly known. Even after F-01 is fixed, anyone who knows the secret can forge signed tokens.
 - **Fix:** Generate a strong random secret (`openssl rand -base64 48`), keep it out of the repo, rotate immediately. Never commit real secrets.
 
 #### F-03 — APP_ENV=development + APP_DEBUG=true in committed .env
+
 - **File:** `.env` (lines 3–4), `api.php` (lines 405–418), `RBAC.php` (lines 134–168)
 - **Issue:**
   - `api.php` returns `debug.file`, `debug.line`, `debug.trace` to any API client when `APP_DEBUG=true`.
@@ -230,6 +234,7 @@ Service layer → Repository → Database (MySQLi prepared statements)
 - **Fix:** `APP_ENV=production`, `APP_DEBUG=false` in prod. In `RBAC::lookup()`, default to **deny** on error regardless of env — never allow-all.
 
 #### F-04 — No authentication middleware executed on the active router
+
 - **File:** `api.php` (entire file)
 - **Issue:** The hand-rolled router instantiates controllers directly with no auth gate. Protection is per-controller via `getUserId()`. Any controller that forgets it exposes endpoints.
 - **Fix:** Wire `AuthenticationMiddleware` into `api.php` for all non-auth routes. Add a route→permission map and invoke `AuthorizationMiddleware`.
@@ -237,36 +242,43 @@ Service layer → Repository → Database (MySQLi prepared statements)
 ### 🟠 HIGH
 
 #### F-05 — JWT stored in localStorage (XSS-exposed)
+
 - **File:** `frontend/src/utils/api.js` (line 24), `frontend/src/context/AuthContext.jsx` (lines 65–66)
 - **Issue:** Any XSS can read `localStorage` and exfiltrate the bearer token.
 - **Fix:** Move token to an **httpOnly, Secure, SameSite** cookie set by the server. Frontend uses `withCredentials: true` already.
 
 #### F-06 — Login brute-force / credential stuffing not rate-limited
+
 - **File:** `backend/app/Middleware/SecurityMiddleware.php` (`checkRateLimit()` exists), `backend/app/Controllers/AuthController.php`
 - **Issue:** `checkRateLimit()` is never called on `/auth/login` or `/auth/change-password`. Unlimited guesses.
 - **Fix:** Call `SecurityMiddleware::protectAgainstBruteForce('login', …)` at the top of `loginAction()` and `changePasswordAction()`.
 
 #### F-07 — CSRF protection not applied
+
 - **File:** `backend/app/Middleware/SecurityMiddleware.php` (`validateCsrfToken()` exists, never called)
 - **Issue:** For session-cookie-authenticated requests, no CSRF token is validated on state-changing requests.
 - **Fix:** In `api.php` or middleware, on non-GET requests verify the CSRF token (except `/auth/login`).
 
 #### F-08 — No session regeneration on login (session fixation)
+
 - **File:** `backend/app/Services/AuthService.php` (login, lines 57–134)
 - **Issue:** Session ID is not regenerated after successful authentication. An attacker who can set a victim's session ID can ride the session.
 - **Fix:** `session_regenerate_id(true)` after successful credential validation, before storing session variables.
 
 #### F-09 — `meAction()` / `changePasswordAction()` pass empty email to `getUserByEmail('')`
+
 - **File:** `backend/app/Controllers/AuthController.php` (lines 120, 150)
 - **Issue:** `getUserByEmail('')` returns no user → `meAction()` always 404s; `changePasswordAction()` always fails with "Current password is incorrect". Users cannot change their password.
 - **Fix:** Query by `getAuthUserId()` using `findById`, or add `AuthService::getUserById()`.
 
 #### F-10 — Remember-me is broken and insecure
+
 - **File:** `backend/app/Services/AuthService.php` (lines 351–368)
 - **Issue:** Cookie `secure=false`; the token is **never stored** in a DB table and **never validated** on return. Dead + insecure.
 - **Fix:** Implement a `remember_tokens` table (token hash, user_id, expires_at, revoked_at), set cookie `secure=true, samesite=Lax`, validate on bootstrap, rotate on use.
 
 #### F-11 — PII & sensitive info in logs
+
 - **File:** `backend/app/Services/AuthService.php` (lines 68, 73, 79, 89), `backend/app/Helpers/AuthorizationService.php` (lines 359–380), `backend/app/Helpers/RBAC.php`
 - **Issue:** Login attempts log full emails + "Password verification SUCCESS/FAILED"; authorization logs roles + redirect reasons. Data-protection concern.
 - **Fix:** Log only user IDs/hashes; use `SecurityMiddleware::logSecurityEvent()` with a PII-safe schema.
@@ -274,31 +286,37 @@ Service layer → Repository → Database (MySQLi prepared statements)
 ### 🟡 MEDIUM
 
 #### F-12 — Client-controlled authorization parameters (latent)
+
 - **File:** `backend/app/Middleware/AuthorizationMiddleware.php` (`getRequiredPermission()`)
 - **Issue:** If ever wired, `permission_resource`/`permission_action` come from `$_GET`/`$_POST` — the client supplies its own required permission, trivially bypassed.
 - **Fix:** Derive permissions from a server-side route map (controller/action → resource/action).
 
 #### F-13 — No JSON body validation (size/depth/content-type)
+
 - **File:** `backend/app/Controllers/BaseController.php` (`getJsonBody()`)
 - **Issue:** `json_decode` with no depth limit, no size cap, no content-type check. Malformed/deep/large payloads consume memory and may bypass input filters.
 - **Fix:** Use `SecurityMiddleware::validateJsonBody()` — cap size (e.g. 2MB), depth (e.g. 10), verify `Content-Type: application/json`.
 
 #### F-14 — Weak Content-Security-Policy
+
 - **File:** `backend/app/Middleware/SecurityMiddleware.php` (`applySecurityHeaders()`)
 - **Issue:** `script-src 'unsafe-inline'` disables most CSP XSS protection. Also allows two CDN hosts.
 - **Fix:** Remove `'unsafe-inline'` from `script-src`; move inline JS to files; use nonces/hashes if needed; tighten `style-src`; add `upgrade-insecure-requests`.
 
 #### F-15 — CORS allowlist is dev-only; credentials allowed
+
 - **File:** `api.php` (lines 11–23), `backend/bootstrap.php` (lines 139–149)
 - **Issue:** Hardcoded `localhost:5173`, `localhost:3000`, `localhost` origins with `Access-Control-Allow-Credentials: true`. Production behind a different domain will break; careless edits allow malicious origins.
 - **Fix:** Make CORS origins config-driven (`env('CORS_ALLOWED_ORIGINS', …)`), never `*` with credentials.
 
 #### F-16 — Missing COOP / CORP / COEP headers
+
 - **File:** `.htaccess` / `SecurityMiddleware::applySecurityHeaders()`
 - **Issue:** No `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy` — weakens browser isolation against Spectre-class attacks.
 - **Fix:** Add `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`.
 
 #### F-17 — No absolute/idle session timeout enforcement
+
 - **File:** `backend/bootstrap.php`, `AuthenticationMiddleware`
 - **Issue:** `last_activity` is set but never compared to a timeout. Sessions live until cookie expiry (120 min) regardless of activity.
 - **Fix:** `SecurityMiddleware::enforceSessionTimeout()` — idle timeout (e.g. 30 min) + absolute timeout (e.g. 12 h); destroy + redirect/JSON 401.
@@ -306,15 +324,19 @@ Service layer → Repository → Database (MySQLi prepared statements)
 ### 🟢 LOW
 
 #### F-18 — X-XSS-Protection deprecated
+
 - Harmless but obsolete; can trigger false warnings. Remove or keep — no security value in modern browsers.
 
 #### F-19 — `backend/routes/routes/api.php` dead Laravel-style route file
+
 - Confusing; implies middleware (`jwt.auth`) that doesn't run. Archive or remove to avoid false assurance.
 
 #### F-20 — `FEATURE_MFA` / `FEATURE_CAPTCHA` flags exist but disabled
+
 - Provide an MFA roadmap (TOTP via `spomky-labs/otphp` or similar) and CAPTCHA (hCaptcha/reCAPTCHA) for login.
 
 #### F-21 — `frontend/src/api/client.ts` referenced in tabs but file does not exist on disk
+
 - Stale tab/open reference. Verify and remove or create.
 
 ---
@@ -341,7 +363,7 @@ Call from `api.php` (and optionally `index.php`) immediately after `require back
 \App\Middleware\SecurityMiddleware::run();
 ```
 
-**What it does:** applies headers, enforces session timeout, and normalizes trusted-proxy detection in one call. This is the *central wiring point* that fixes "security middleware never runs".
+**What it does:** applies headers, enforces session timeout, and normalizes trusted-proxy detection in one call. This is the _central wiring point_ that fixes "security middleware never runs".
 
 ### 6.2 `validateJwtOnRequest()` — signature-verified JWT validation
 
@@ -444,71 +466,71 @@ public static function trustedProxyHeaderCheck(): void
 
 ### P0 — Fix now (blockers)
 
-| # | Task | Files | Finding |
-|---|------|-------|---------|
-| 1 | Replace unsigned token with signed JWT | `AuthService.php`, `Auth.php`, `JWT.php` | F-01 |
-| 2 | Rotate/remove default `JWT_SECRET` | `.env`, `.gitignore` | F-02 |
-| 3 | `APP_DEBUG=false`, `APP_ENV=production` in prod | `.env` | F-03 |
-| 4 | RBAC deny-by-default on error (remove dev allow-all) | `RBAC.php` | F-03 |
-| 5 | Wire `SecurityMiddleware::run()` + `AuthenticationMiddleware` into `api.php` | `api.php`, middlewares | F-04 |
-| 6 | Login rate limiting via `protectAgainstBruteForce()` | `AuthController.php` | F-06 |
+| #   | Task                                                                         | Files                                    | Finding |
+| --- | ---------------------------------------------------------------------------- | ---------------------------------------- | ------- |
+| 1   | Replace unsigned token with signed JWT                                       | `AuthService.php`, `Auth.php`, `JWT.php` | F-01    |
+| 2   | Rotate/remove default `JWT_SECRET`                                           | `.env`, `.gitignore`                     | F-02    |
+| 3   | `APP_DEBUG=false`, `APP_ENV=production` in prod                              | `.env`                                   | F-03    |
+| 4   | RBAC deny-by-default on error (remove dev allow-all)                         | `RBAC.php`                               | F-03    |
+| 5   | Wire `SecurityMiddleware::run()` + `AuthenticationMiddleware` into `api.php` | `api.php`, middlewares                   | F-04    |
+| 6   | Login rate limiting via `protectAgainstBruteForce()`                         | `AuthController.php`                     | F-06    |
 
 ### P1 — Deploy-time hardening
 
-| # | Task | Files | Finding |
-|---|------|-------|---------|
-| 7 | Move JWT to httpOnly cookie | `AuthService.php`, `api.php`, `AuthContext.jsx`, `api.js` | F-05 |
-| 8 | `session_regenerate_id(true)` on login | `AuthService.php` | F-08 |
-| 9 | Fix `meAction`/`changePasswordAction` (use `findById`) | `AuthController.php`, `AuthService.php` | F-09 |
-| 10 | Implement secure remember-me (DB-backed) | `AuthService.php`, new migration | F-10 |
-| 11 | Add CSRF guard to state-changing requests | via `addCsrfGuard()` | F-07 |
-| 12 | Session idle/absolute timeout via `enforceSessionTimeout()` | `run()` wiring | F-17 |
-| 13 | Remove PII from logs; use `logSecurityEvent()` | `AuthService.php`, `AuthorizationService.php` | F-11 |
-| 14 | Enable MFA flag + CAPTCHA roadmap | `.env`, login flow | F-20 |
+| #   | Task                                                        | Files                                                     | Finding |
+| --- | ----------------------------------------------------------- | --------------------------------------------------------- | ------- |
+| 7   | Move JWT to httpOnly cookie                                 | `AuthService.php`, `api.php`, `AuthContext.jsx`, `api.js` | F-05    |
+| 8   | `session_regenerate_id(true)` on login                      | `AuthService.php`                                         | F-08    |
+| 9   | Fix `meAction`/`changePasswordAction` (use `findById`)      | `AuthController.php`, `AuthService.php`                   | F-09    |
+| 10  | Implement secure remember-me (DB-backed)                    | `AuthService.php`, new migration                          | F-10    |
+| 11  | Add CSRF guard to state-changing requests                   | via `addCsrfGuard()`                                      | F-07    |
+| 12  | Session idle/absolute timeout via `enforceSessionTimeout()` | `run()` wiring                                            | F-17    |
+| 13  | Remove PII from logs; use `logSecurityEvent()`              | `AuthService.php`, `AuthorizationService.php`             | F-11    |
+| 14  | Enable MFA flag + CAPTCHA roadmap                           | `.env`, login flow                                        | F-20    |
 
 ### P2 — Production quality
 
-| # | Task | Files | Finding |
-|---|------|-------|---------|
-| 15 | Enable HTTPS redirect + HSTS in `.htaccess` | `.htaccess` | 4.2 |
-| 16 | Tighten CSP (remove `unsafe-inline`) | `SecurityMiddleware.php` | F-14 |
-| 17 | Add COOP/CORP headers | `SecurityMiddleware.php` | F-16 |
-| 18 | Config-driven CORS origins | `api.php`, `bootstrap.php` | F-15 |
-| 19 | JSON body validation | `BaseController.php` | F-13 |
-| 20 | Remove/archive dead Laravel routes + `AuthMiddleware` | `backend/routes/`, middlewares | F-19 |
-| 21 | Server-side route→permission map for `AuthorizationMiddleware` | `AuthorizationMiddleware.php` | F-12 |
-| 22 | Rate limit store to DB/Redis (not session) | `SecurityMiddleware.php` | 6.4 caveat |
-| 23 | `composer audit` + remove dev deps in prod | `composer.json` | 4.4 |
-| 24 | Run PHPStan + PHPCS as CI gates | CI config | 4.4 |
+| #   | Task                                                           | Files                          | Finding    |
+| --- | -------------------------------------------------------------- | ------------------------------ | ---------- |
+| 15  | Enable HTTPS redirect + HSTS in `.htaccess`                    | `.htaccess`                    | 4.2        |
+| 16  | Tighten CSP (remove `unsafe-inline`)                           | `SecurityMiddleware.php`       | F-14       |
+| 17  | Add COOP/CORP headers                                          | `SecurityMiddleware.php`       | F-16       |
+| 18  | Config-driven CORS origins                                     | `api.php`, `bootstrap.php`     | F-15       |
+| 19  | JSON body validation                                           | `BaseController.php`           | F-13       |
+| 20  | Remove/archive dead Laravel routes + `AuthMiddleware`          | `backend/routes/`, middlewares | F-19       |
+| 21  | Server-side route→permission map for `AuthorizationMiddleware` | `AuthorizationMiddleware.php`  | F-12       |
+| 22  | Rate limit store to DB/Redis (not session)                     | `SecurityMiddleware.php`       | 6.4 caveat |
+| 23  | `composer audit` + remove dev deps in prod                     | `composer.json`                | 4.4        |
+| 24  | Run PHPStan + PHPCS as CI gates                                | CI config                      | 4.4        |
 
 ---
 
 ## 8. Appendix — File Reference
 
-| File | Role in security |
-|------|------------------|
-| `api.php` | Active API router — **no middleware**, error details when debug |
-| `index.php` | SPA entry point — proxies `/api` to `api.php` |
-| `backend/bootstrap.php` | Session cookie params, error handling, CORS, env loading |
-| `backend/app/Middleware/*` | 3 dead auth middlewares + 1 security utility |
-| `backend/app/Helpers/Auth.php` | **Insecure token decode** (base64, unsigned) — F-01 |
-| `backend/app/Helpers/JWT.php` | Proper signed JWT (HS256) helper — use it! |
-| `backend/app/Helpers/Session.php` | Session utility singleton |
-| `backend/app/Helpers/Hash.php` | Argon2ID/bcrypt hashing |
-| `backend/app/Helpers/RBAC.php` | Role permissions; **dev allow-all fallback** — F-03 |
-| `backend/app/Helpers/AuthorizationService.php` | Hybrid authorization (role + overrides) |
-| `backend/app/Services/AuthService.php` | **Unsigned token gen**; login/logout; remember-me — F-01/F-08/F-10 |
-| `backend/app/Controllers/AuthController.php` | Login/refresh/me/change-password — F-09 |
-| `backend/app/Controllers/BaseController.php` | `getUserId()`, permission helpers, `getJsonBody()` — F-13 |
-| `frontend/src/utils/api.js` | JWT from localStorage — F-05 |
-| `frontend/src/context/AuthContext.jsx` | Token persisted to localStorage — F-05 |
-| `.env` | **Default secrets + debug enabled** — F-02/F-03 |
-| `.htaccess` | Security headers, file blocking, HTTPS redirect (commented) |
-| `composer.json` | JWT + dotenv + mailer; dev deps present |
+| File                                           | Role in security                                                   |
+| ---------------------------------------------- | ------------------------------------------------------------------ |
+| `api.php`                                      | Active API router — **no middleware**, error details when debug    |
+| `index.php`                                    | SPA entry point — proxies `/api` to `api.php`                      |
+| `backend/bootstrap.php`                        | Session cookie params, error handling, CORS, env loading           |
+| `backend/app/Middleware/*`                     | 3 dead auth middlewares + 1 security utility                       |
+| `backend/app/Helpers/Auth.php`                 | **Insecure token decode** (base64, unsigned) — F-01                |
+| `backend/app/Helpers/JWT.php`                  | Proper signed JWT (HS256) helper — use it!                         |
+| `backend/app/Helpers/Session.php`              | Session utility singleton                                          |
+| `backend/app/Helpers/Hash.php`                 | Argon2ID/bcrypt hashing                                            |
+| `backend/app/Helpers/RBAC.php`                 | Role permissions; **dev allow-all fallback** — F-03                |
+| `backend/app/Helpers/AuthorizationService.php` | Hybrid authorization (role + overrides)                            |
+| `backend/app/Services/AuthService.php`         | **Unsigned token gen**; login/logout; remember-me — F-01/F-08/F-10 |
+| `backend/app/Controllers/AuthController.php`   | Login/refresh/me/change-password — F-09                            |
+| `backend/app/Controllers/BaseController.php`   | `getUserId()`, permission helpers, `getJsonBody()` — F-13          |
+| `frontend/src/utils/api.js`                    | JWT from localStorage — F-05                                       |
+| `frontend/src/context/AuthContext.jsx`         | Token persisted to localStorage — F-05                             |
+| `.env`                                         | **Default secrets + debug enabled** — F-02/F-03                    |
+| `.htaccess`                                    | Security headers, file blocking, HTTPS redirect (commented)        |
+| `composer.json`                                | JWT + dotenv + mailer; dev deps present                            |
 
 ---
 
-*This audit is a static code review and does not replace a live penetration test. After implementing the P0 items, run a real pentest (or at minimum `composer audit`, PHPStan, PHPCS, and an OWASP ZAP scan) before production.*
+_This audit is a static code review and does not replace a live penetration test. After implementing the P0 items, run a real pentest (or at minimum `composer audit`, PHPStan, PHPCS, and an OWASP ZAP scan) before production._
 
 ---
 
@@ -552,7 +574,7 @@ $this->authService->clearCache();
 return true;
 ```
 
-> ⚠️ **Compatibility note:** After this change, any token issued by the *old* base64 method stops working. Users will need to log in again once. That is expected and safe.
+> ⚠️ **Compatibility note:** After this change, any token issued by the _old_ base64 method stops working. Users will need to log in again once. That is expected and safe.
 
 ### Step 2 — Rotate the JWT secret (F-02) 🔴
 
@@ -561,6 +583,7 @@ return true;
 **Problem:** `JWT_SECRET=REDACTED_ROTATE` is public knowledge.
 
 **Change:**
+
 1. Generate a strong secret:
    ```
    openssl rand -base64 48
@@ -580,6 +603,7 @@ return true;
 **Problem:** `APP_ENV=development` + `APP_DEBUG=true` leak stack traces to API clients, and `RBAC::lookup()` **allows all access** in development when the `role_permissions` table is missing.
 
 **Change:**
+
 ```
 APP_ENV=production
 APP_DEBUG=false
@@ -627,12 +651,14 @@ if (!$isPublicRoute && !\App\Helpers\Auth::getInstance()->check()) {
 ```
 
 > 💡 **Recommended (cleaner):** Wire the existing `AuthenticationMiddleware` pipeline instead of the inline guard. Create a small dispatcher in `api.php`:
+>
 > ```php
 > $middleware = new \App\Middleware\AuthenticationMiddleware();
 > $middleware->handle(function () use ($endpoint, $requestMethod) {
 >     // ... existing route dispatch ...
 > });
 > ```
+>
 > This reuses the already-written middleware and gives you a single place to add `AuthorizationMiddleware` later.
 
 ### Step 5 — Rate-limit login (F-06) 🟠
@@ -688,27 +714,27 @@ Phase 1 (Authentication, Security Hardening & System Stabilization) closed the
 following findings. The authoritative architecture reference is now
 `docs/AUTHENTICATION.md`.
 
-| # | Severity | Finding | Fix |
-|---|----------|---------|-----|
-| 1 | CRITICAL | Real DB password committed in `.env.example` and `backend/storage/backups/backup.sh`; default admin passwords committed in setup scripts | Credentials removed from all committed files; `php scripts/ci/secret_scan.php` added as a BLOCKING CI gate; credentials flagged for rotation |
-| 2 | CRITICAL | No global authentication gate - API auth depended on per-controller inline checks | `AuthenticationMiddleware::process()` wired into `api.php` as the single gate (public allowlist: login, client-error collector, consent status) |
-| 3 | CRITICAL | Brute-force limiter was a no-op (session-based counters + API closes sessions early) | File-backed, flock-atomic rate limiter keyed by action + IP + account identifier; storage failures fail open with logging |
-| 4 | HIGH | JWT secret fell back to publicly-known defaults (`REDACTED_ROTATE`, `your-secret-key-here`) | Fail-safe enforcement: missing, <32 chars, or known-default secrets abort authentication. `config/config/jwt.php` fallback removed |
-| 5 | HIGH | Disabled/deleted users kept access for up to 1h (token claims trusted) | DB `is_active` revalidation on every request (gate) and on the JWT restore path; identity fields refreshed from DB, not token claims |
-| 6 | HIGH | Three dead middlewares; `BaseMiddleware` imported a non-existent interface (fatal on autoload) | Interface import fixed; `AuthenticationMiddleware` promoted to ACTIVE gate; `AuthMiddleware`/`AuthorizationMiddleware` documented as LEGACY |
-| 7 | HIGH | Password change / user disable / user delete left tokens usable | Refresh tokens revoked on logout, password change (self + admin), user disable, user delete; session id rotated on password change |
-| 8 | MEDIUM | Emails written to error logs during login (PII); account status leaked via distinct login errors | Debug logs removed (structured logger instead); uniform `Invalid credentials` message for unknown/inactive/wrong-password |
-| 9 | MEDIUM | Minimum password length was 3 characters (self-service paths) | Minimum raised to 8 (service + frontend Login.jsx); admin path already enforced 8 |
-| 10 | MEDIUM | `setup-database.bat` referenced a non-existent `laravel/` directory and printed default credentials | Rewritten for the actual stack; no credentials provisioned or printed |
-| 11 | MEDIUM | `AuthService::verifyToken()` was a null stub; CI had no phpunit config; secret-grep was advisory (`continue-on-error`) | `verifyToken()` implemented via `JWT::validateAccessToken()`; tracked `phpunit.xml.dist` added; `deploy.yml` gates made BLOCKING (syntax, secrets, tests) |
-| 12 | LOW | `SecurityMiddleware::run()` logged a debug line per request | Per-request debug log removed (headers/timeout/proxy checks retained) |
+| #   | Severity | Finding                                                                                                                                  | Fix                                                                                                                                                       |
+| --- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | CRITICAL | Real DB password committed in `.env.example` and `backend/storage/backups/backup.sh`; default admin passwords committed in setup scripts | Credentials removed from all committed files; `php scripts/ci/secret_scan.php` added as a BLOCKING CI gate; credentials flagged for rotation              |
+| 2   | CRITICAL | No global authentication gate - API auth depended on per-controller inline checks                                                        | `AuthenticationMiddleware::process()` wired into `api.php` as the single gate (public allowlist: login, client-error collector, consent status)           |
+| 3   | CRITICAL | Brute-force limiter was a no-op (session-based counters + API closes sessions early)                                                     | File-backed, flock-atomic rate limiter keyed by action + IP + account identifier; storage failures fail open with logging                                 |
+| 4   | HIGH     | JWT secret fell back to publicly-known defaults (`REDACTED_ROTATE`, `your-secret-key-here`)                                              | Fail-safe enforcement: missing, <32 chars, or known-default secrets abort authentication. `config/config/jwt.php` fallback removed                        |
+| 5   | HIGH     | Disabled/deleted users kept access for up to 1h (token claims trusted)                                                                   | DB `is_active` revalidation on every request (gate) and on the JWT restore path; identity fields refreshed from DB, not token claims                      |
+| 6   | HIGH     | Three dead middlewares; `BaseMiddleware` imported a non-existent interface (fatal on autoload)                                           | Interface import fixed; `AuthenticationMiddleware` promoted to ACTIVE gate; `AuthMiddleware`/`AuthorizationMiddleware` documented as LEGACY               |
+| 7   | HIGH     | Password change / user disable / user delete left tokens usable                                                                          | Refresh tokens revoked on logout, password change (self + admin), user disable, user delete; session id rotated on password change                        |
+| 8   | MEDIUM   | Emails written to error logs during login (PII); account status leaked via distinct login errors                                         | Debug logs removed (structured logger instead); uniform `Invalid credentials` message for unknown/inactive/wrong-password                                 |
+| 9   | MEDIUM   | Minimum password length was 3 characters (self-service paths)                                                                            | Minimum raised to 8 (service + frontend Login.jsx); admin path already enforced 8                                                                         |
+| 10  | MEDIUM   | `setup-database.bat` referenced a non-existent `laravel/` directory and printed default credentials                                      | Rewritten for the actual stack; no credentials provisioned or printed                                                                                     |
+| 11  | MEDIUM   | `AuthService::verifyToken()` was a null stub; CI had no phpunit config; secret-grep was advisory (`continue-on-error`)                   | `verifyToken()` implemented via `JWT::validateAccessToken()`; tracked `phpunit.xml.dist` added; `deploy.yml` gates made BLOCKING (syntax, secrets, tests) |
+| 12  | LOW      | `SecurityMiddleware::run()` logged a debug line per request                                                                              | Per-request debug log removed (headers/timeout/proxy checks retained)                                                                                     |
 
 Known-leaked credentials that MUST be rotated (they remain in Git history):
 
-* Database password committed in `.env.example` / `backup.sh` (value on record
+- Database password committed in `.env.example` / `backup.sh` (value on record
   in the Phase 1 report; also detected by `scripts/ci/secret_scan.php` as a
   known leak). Rotate the DB account, then update `.env` on all hosts.
-* Default administrator passwords committed in setup scripts (both values
+- Default administrator passwords committed in setup scripts (both values
   are recorded in the known-leak list inside `scripts/ci/secret_scan.php`).
   If any account still uses one of these defaults, change it immediately.
 

@@ -273,6 +273,32 @@ class FinancialYearService
             $gender = strtolower(trim($employee['gender'] ?? ''));
             $employment = strtolower(trim($employee['employment_type'] ?? ''));
             $rules = $this->resolveLeaveRules($gender, $employment);
+            $terminalLeaveType = null;
+            foreach ($leaveTypes as $leaveType) {
+                if (strcasecmp(trim((string) ($leaveType['name'] ?? '')), 'Terminal Leave') === 0) {
+                    $terminalLeaveType = $leaveType;
+                    break;
+                }
+            }
+
+            $terminalLeaveEligible = self::isEligibleForTerminalLeave($employee['date_of_birth'] ?? null);
+            if (
+                $terminalLeaveType !== null
+                && !$terminalLeaveEligible
+                && $selectedLeaveTypes !== null
+                && in_array((int) $terminalLeaveType['id'], array_map('intval', $selectedLeaveTypes), true)
+            ) {
+                throw new \Exception('Terminal Leave is available only to employees older than 55.');
+            }
+
+            if ($terminalLeaveType !== null && $terminalLeaveEligible) {
+                $rules[] = [
+                    'leave_type_id' => (int) $terminalLeaveType['id'],
+                    'allocated_days' => 30,
+                    'gender' => 'all',
+                    'employment' => 'all',
+                ];
+            }
 
             if ($selectedLeaveTypes) {
                 $rules = array_values(array_filter($rules, fn($r) => in_array($r['leave_type_id'], $selectedLeaveTypes)));
@@ -334,6 +360,30 @@ class FinancialYearService
             error_log("Employee Leave Allocation Error: " . $e->getMessage());
             return ['allocated' => 0, 'skipped' => 0, 'error' => $e->getMessage()];
         }
+    }
+
+    /**
+     * Terminal Leave eligibility is based on age at the time of allocation.
+     */
+    public static function isEligibleForTerminalLeave(
+        ?string $dateOfBirth,
+        ?\DateTimeImmutable $today = null
+    ): bool {
+        if ($dateOfBirth === null || $dateOfBirth === '') {
+            return false;
+        }
+
+        $birthDate = \DateTimeImmutable::createFromFormat('!Y-m-d', $dateOfBirth);
+        $dateErrors = \DateTimeImmutable::getLastErrors();
+        if (
+            $birthDate === false
+            || ($dateErrors !== false && ($dateErrors['warning_count'] > 0 || $dateErrors['error_count'] > 0))
+        ) {
+            return false;
+        }
+
+        $today = ($today ?? new \DateTimeImmutable('today'))->setTime(0, 0);
+        return $birthDate <= $today && $birthDate->diff($today)->y > 55;
     }
 
     /**

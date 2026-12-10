@@ -2,8 +2,8 @@
 
 Two subsystems share one queue table. Read the part you need:
 
-* **§A–§J (below)** — the original **attendance** clock-in reminders (push + SMS).
-* **§K** — the **event** notification platform (leave, appraisal, meetings,
+- **§A–§J (below)** — the original **attendance** clock-in reminders (push + SMS).
+- **§K** — the **event** notification platform (leave, appraisal, meetings,
   financial year, leave roster): in-app + email, drained by a worker.
 
 # Attendance Notification System (Web Push + SMS)
@@ -35,39 +35,39 @@ Reason codes (`ELIGIBLE`, `EMPLOYEE_INACTIVE`, `NOT_WORKING_DAY`, `PUBLIC_HOLIDA
 `ON_LEAVE`, `ALREADY_CLOCKED_IN`) are stored so HR can audit exactly why someone
 did or did not receive a message.
 
-**Midnight safety:** attendance checks use `DATE(clock_in)` = *today*, so an open
+**Midnight safety:** attendance checks use `DATE(clock_in)` = _today_, so an open
 yesterday session never blocks today's reminder (the auto-clockout job closes it).
 
 ## 2. Delivery stages & policy (all env-configurable)
 
-| Stage | When | Channel |
-|---|---|---|
-| `reminder_1` | `ATTENDANCE_REMINDER_TIME` (default 08:00) | Web Push |
-| `sms_fallback` | reminder + `ATTENDANCE_SMS_FALLBACK_DELAY_MINUTES` (default 15) | SMS |
+| Stage          | When                                                            | Channel  |
+| -------------- | --------------------------------------------------------------- | -------- |
+| `reminder_1`   | `ATTENDANCE_REMINDER_TIME` (default 08:00)                      | Web Push |
+| `sms_fallback` | reminder + `ATTENDANCE_SMS_FALLBACK_DELAY_MINUTES` (default 15) | SMS      |
 
-* **This deployment** runs `ATTENDANCE_REMINDER_TIME=08:00`,
+- **This deployment** runs `ATTENDANCE_REMINDER_TIME=08:00`,
   `ATTENDANCE_SMS_FALLBACK_DELAY_MINUTES=0` and `ATTENDANCE_SMS_POLICY=always`
   — SMS checking starts at 08:00 (first 5-minute tick) and every employee
   still eligible at send time gets an SMS **regardless of push delivery**.
   Set these in the production env file (outside the repo); the code defaults
   in `ReminderSettings` remain `15` / `fallback`.
-* SMS policy `ATTENDANCE_SMS_POLICY=fallback|always` — fallback sends SMS only
+- SMS policy `ATTENDANCE_SMS_POLICY=fallback|always` — fallback sends SMS only
   when push was not delivered (no subscription / disabled / failed).
-* Before **every** SMS send, eligibility is re-evaluated fresh — an employee who
+- Before **every** SMS send, eligibility is re-evaluated fresh — an employee who
   clocks in after the push can never receive the SMS. At most ONE
   `sms_fallback` message per employee per business day: the unique log row
   blocks a second claim, and the router skips explicitly with
   `Already sent today` when today's row is already `sent`.
-* The cron summary prints `clocked_in=N` (excluded because they had already
+- The cron summary prints `clocked_in=N` (excluded because they had already
   clocked in — batch + live re-check); `--dry-run` prints
   `sms_fallback (dry) would_send=… clocked_in=…`, so a run at 08:00 shows who
   would and would not receive an SMS.
-* Cost caps: `ATTENDANCE_MAX_SMS_PER_DAY` (2), retry budget per message
+- Cost caps: `ATTENDANCE_MAX_SMS_PER_DAY` (2), retry budget per message
   `ATTENDANCE_MAX_SMS_ATTEMPTS` (3, temporary failures only).
-* Optional second push: `ATTENDANCE_SECOND_REMINDER_ENABLED=false` by default.
-* Duplicate-proofing: `notification_logs` UNIQUE(user_id, business_date,
+- Optional second push: `ATTENDANCE_SECOND_REMINDER_ENABLED=false` by default.
+- Duplicate-proofing: `notification_logs` UNIQUE(user_id, business_date,
   notification_type, channel, stage) — double cron ticks cannot double-send.
-* Invalid push endpoints (HTTP 404/410) are revoked automatically and purged
+- Invalid push endpoints (HTTP 404/410) are revoked automatically and purged
   after 30 days. One failing recipient never aborts the batch.
 
 ## 3. Scheduler setup
@@ -75,10 +75,11 @@ yesterday session never blocks today's reminder (the auto-clockout job closes it
 The cron is designed to run every 5 minutes; duplicate ticks are harmless no-ops.
 
 Windows Task Scheduler → New Task:
-* Program: `C:\xampp\php\php.exe`
-* Arguments: `C:\xampp\htdocs\hrdemo\backend\cron\attendance_reminders.php`
-* Start in: `C:\xampp\htdocs\hrdemo\backend\cron`
-* Trigger: Daily, start 00:00, repeat every 5 minutes indefinitely
+
+- Program: `C:\xampp\php\php.exe`
+- Arguments: `C:\xampp\htdocs\hrdemo\backend\cron\attendance_reminders.php`
+- Start in: `C:\xampp\htdocs\hrdemo\backend\cron`
+- Trigger: Daily, start 00:00, repeat every 5 minutes indefinitely
 
 Manual commands:
 
@@ -88,24 +89,24 @@ php backend/cron/attendance_reminders.php --dry-run      # report only
 php backend/cron/attendance_reminders.php --employee=12  # single employee
 ```
 
-There is no separate queue server; the database *is* the queue (claims via the
+There is no separate queue server; the database _is_ the queue (claims via the
 unique key; `reapStalePending()` fails rows stuck mid-send by a crashed process).
 
 ## 4. Web Push configuration
 
-* Library: `minishlink/web-push` (composer). PHP needs `ext-gmp` (enabled in
+- Library: `minishlink/web-push` (composer). PHP needs `ext-gmp` (enabled in
   XAMPP php.ini; on Linux `apt install php-gmp`) plus `ext-curl`, `ext-openssl`.
-* Keys live in `.env`: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.
+- Keys live in `.env`: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.
   The private key NEVER reaches the browser; only the public key is exposed via
   `GET /api/push/vapid-public-key`.
-* Regenerate a pair (dev box needed OPENSSL_CONF for keygen):
+- Regenerate a pair (dev box needed OPENSSL_CONF for keygen):
   `set OPENSSL_CONF=C:\xampp\php\extras\ssl\openssl.cnf && php -r "require 'vendor/autoload.php'; print_r(Minishlink\WebPush\VAPID::createVapidKeys());"`
-* Service worker: `frontend/public/sw.js` → deployed to the SPA origin root.
+- Service worker: `frontend/public/sw.js` → deployed to the SPA origin root.
   Handles `push` and `notificationclick` (focuses/opens `/attendance`).
-* Employees opt in at **Settings → Notifications** ("Enable on this device").
+- Employees opt in at **Settings → Notifications** ("Enable on this device").
   Permission states handled: default / granted / denied (never re-prompted) /
   unsupported. Multiple devices per employee; each removable individually.
-* HTTPS is REQUIRED in production for push (localhost allowed for development).
+- HTTPS is REQUIRED in production for push (localhost allowed for development).
 
 ## 5. SMS configuration (httpSMS)
 
@@ -116,26 +117,27 @@ Driver: `App\Services\Notification\Sms\HttpSmsProvider` behind
 2. Create an API key at <https://httpsms.com/settings>.
 3. `.env`: SMS_PROVIDER=httpsms, HTTPSMS_BASE_URL=https://api.httpsms.com,
    HTTPSMS_API_KEY=<key>, HTTPSMS_SENDER_PHONE=+2547XXXXXXXX (the sender phone).
-* Recipients come ONLY from `employees.phone` (server-side), normalised to
+
+- Recipients come ONLY from `employees.phone` (server-side), normalised to
   E.164 by PhoneNormalizer (`07…`, `01…`, `254…`, `+254…`; invalid ⇒ skipped).
-* Every send carries `request_id = att-<user>-<date>-<stage>` as a
+- Every send carries `request_id = att-<user>-<date>-<stage>` as a
   provider-side idempotency echo.
-* Template env-overridable via ATTENDANCE_SMS_BODY with variables
+- Template env-overridable via ATTENDANCE_SMS_BODY with variables
   {employee_name} {date} {organization_name}.
 
 ## 6. API endpoints
 
-| Method | Path | Auth | Purpose |
-|---|---|---|---|
-| GET | `/api/notification-preferences` | own session | effective prefs + masked phone |
-| PUT | `/api/notification-preferences` | own session | save push/sms toggles |
-| GET | `/api/push/vapid-public-key` | public | application server key |
-| GET | `/api/push/subscriptions` | own session | list own devices |
-| POST | `/api/push/subscribe` | session + 20/h limit | register device |
-| DELETE | `/api/push/subscribe` | session | remove device |
-| GET | `/api/admin/notifications/stats` | `notifications.view` | daily ops dashboard data |
-| GET | `/api/admin/notifications/audit/{employeeId}` | `notifications.view` | why did X get/not get notified |
-| POST | `/api/admin/notifications/test-send` | `notifications.manage` + 5/h | controlled test (audited; SMS may cost) |
+| Method | Path                                          | Auth                         | Purpose                                 |
+| ------ | --------------------------------------------- | ---------------------------- | --------------------------------------- |
+| GET    | `/api/notification-preferences`               | own session                  | effective prefs + masked phone          |
+| PUT    | `/api/notification-preferences`               | own session                  | save push/sms toggles                   |
+| GET    | `/api/push/vapid-public-key`                  | public                       | application server key                  |
+| GET    | `/api/push/subscriptions`                     | own session                  | list own devices                        |
+| POST   | `/api/push/subscribe`                         | session + 20/h limit         | register device                         |
+| DELETE | `/api/push/subscribe`                         | session                      | remove device                           |
+| GET    | `/api/admin/notifications/stats`              | `notifications.view`         | daily ops dashboard data                |
+| GET    | `/api/admin/notifications/audit/{employeeId}` | `notifications.view`         | why did X get/not get notified          |
+| POST   | `/api/admin/notifications/test-send`          | `notifications.manage` + 5/h | controlled test (audited; SMS may cost) |
 
 Rate limiting uses a file-backed counter
 (`backend/storage/cache/rate-limits/`) because API requests run after
@@ -155,7 +157,7 @@ Migrations (idempotent — apply via
 reason, day context (weekend/holiday/leave), attendance record and every log
 row with status + failure reason (e.g. `Eligibility changed: ALREADY_CLOCKED_IN`).
 All sends/skips/failures live in `notification_logs`; admin test-sends also land
-in `audit_logs` (module *Notifications*).
+in `audit_logs` (module _Notifications_).
 
 ## 9. Production deployment checklist
 
@@ -172,13 +174,13 @@ in `audit_logs` (module *Notifications*).
 
 ## 10. Known limitations
 
-* Employees without a linked user account are not candidates (logs FK to users).
-* Working days = Mon–Fri org-wide (matches existing rules; no shift rosters yet).
-* httpSMS delivered/failed callbacks can be added later as a webhook endpoint
+- Employees without a linked user account are not candidates (logs FK to users).
+- Working days = Mon–Fri org-wide (matches existing rules; no shift rosters yet).
+- httpSMS delivered/failed callbacks can be added later as a webhook endpoint
   updating `notification_logs` by provider message id (send status is stored now).
-* Legacy PHPUnit suites referencing `admin_hrdemo_test` need that DB provisioned
+- Legacy PHPUnit suites referencing `admin_hrdemo_test` need that DB provisioned
   to run (pre-existing; unrelated to this feature).
-* Benign CLI warnings from `vendor/thecodingmachine/safe`: two compile-time
+- Benign CLI warnings from `vendor/thecodingmachine/safe`: two compile-time
   notices ("resource"/"integer" pseudo-types) appear whenever its generated
   wrappers load on PHP 8.0. They originate in `web-token/jwt-util-ecc` v2
   (required for VAPID signing/payload encryption), which pins safe `^0.1.14`,
@@ -226,7 +228,7 @@ bell is instant rather than waiting on the worker's next tick.
 
 Migration 025 deduplicated scheduled reminders on
 `UNIQUE (user_id, business_date, notification_type, channel, stage)`. That tuple
-cannot express an *event*: two leave approvals for one person on one day are
+cannot express an _event_: two leave approvals for one person on one day are
 the same tuple, so the second would be silently swallowed as a "duplicate" and
 never sent.
 
@@ -251,7 +253,7 @@ notifications written before and after 094 still dedupe against each other.
 
 ## K.3 `payload` (migration 095)
 
-A queue row records *who* and *what type*, not *what it said*. The payload is
+A queue row records _who_ and _what type_, not _what it said_. The payload is
 rendered at dispatch time, where the business context exists (the leave service
 knows the dates; the worker does not) and stored as JSON. Re-deriving the text
 in the worker is exactly the drift this prevents.
@@ -300,18 +302,18 @@ Windows Task Scheduler: `C:\xampp\php\php.exe`, argument
 
 Guarantees:
 
-* **Idempotent enqueue** — the unique `(user_id, dedupe_key)` index.
-* **Exclusive claim** — `tryClaimPending()` is a conditional UPDATE, so two
+- **Idempotent enqueue** — the unique `(user_id, dedupe_key)` index.
+- **Exclusive claim** — `tryClaimPending()` is a conditional UPDATE, so two
   overlapping runs cannot both deliver the same row. This is what makes running
   the worker on a 1-minute schedule safe.
-* **Retry with backoff** — a transient provider failure reschedules at 1, 2 then
+- **Retry with backoff** — a transient provider failure reschedules at 1, 2 then
   4 minutes and gives up after 3 attempts. `attempts` is the counter
   `findRetryable()` compares against; it is incremented by the terminal
   `markSent()`/`markFailed()` transition, **not** separately at send time, or one
   delivery would cost two of the retry budget.
-* **Crash recovery** — `reapStalePending()` fails pending rows older than N
+- **Crash recovery** — `reapStalePending()` fails pending rows older than N
   minutes. This used to carry an `attempts > 0` filter which, combined with
-  `attempts` never being incremented, meant stranded rows were *never* reaped.
+  `attempts` never being incremented, meant stranded rows were _never_ reaped.
   Age alone is the signal now.
 
 ## K.7 Verification
@@ -329,21 +331,21 @@ guard proving the 025-era `claim()` still behaves identically.
 
 ## K.8 What is wired up
 
-| Event | Type | Triggered by | Channels |
-|---|---|---|---|
-| Leave applied | `leave_applied` | `LeaveApplicationService::submitApplication` (post-commit) | in-app, email, SMS |
-| Leave forwarded | `leave_stage_advanced` | `LeaveApprovalService::approve` (post-commit) | in-app, email, SMS |
-| Leave approved | `leave_approved` | `approve`, `submitApplication` (auto-approve) | in-app, email, SMS |
-| Leave rejected | `leave_rejected` | `LeaveApprovalService::reject` (post-commit) | in-app, email, SMS |
-| Leave cancelled / invalidated | `leave_stage_advanced` / `leave_rejected` | `cancel`, `invalidate` | in-app, email, SMS |
-| Appraisal scored | `appraisal_status` | `AppraisalWorkflowService::saveScores` | in-app, email |
-| Appraisal feedback | `appraisal_status` | `submitEmployeeFeedback` | in-app, email (+SMS when escalated) |
-| Appraisal decision | `appraisal_status` | `decide` | in-app, email |
-| Meeting invited | `meeting_invitation` | `MeetingService::createMeeting` | in-app, email |
-| Meeting RSVP | `meeting_invitation` | `confirmAttendance` / `declineAttendance` | in-app, email |
-| Meeting cancelled | `meeting_invitation` | `cancelMeeting` | in-app, email |
-| Financial year closing | `financial_year_closing` | `cron/scheduled_notifications.php` | in-app, email |
-| Monthly roster reminder | `leave_roster_monthly` | `cron/scheduled_notifications.php` | in-app, email |
+| Event                         | Type                                      | Triggered by                                               | Channels                            |
+| ----------------------------- | ----------------------------------------- | ---------------------------------------------------------- | ----------------------------------- |
+| Leave applied                 | `leave_applied`                           | `LeaveApplicationService::submitApplication` (post-commit) | in-app, email, SMS                  |
+| Leave forwarded               | `leave_stage_advanced`                    | `LeaveApprovalService::approve` (post-commit)              | in-app, email, SMS                  |
+| Leave approved                | `leave_approved`                          | `approve`, `submitApplication` (auto-approve)              | in-app, email, SMS                  |
+| Leave rejected                | `leave_rejected`                          | `LeaveApprovalService::reject` (post-commit)               | in-app, email, SMS                  |
+| Leave cancelled / invalidated | `leave_stage_advanced` / `leave_rejected` | `cancel`, `invalidate`                                     | in-app, email, SMS                  |
+| Appraisal scored              | `appraisal_status`                        | `AppraisalWorkflowService::saveScores`                     | in-app, email                       |
+| Appraisal feedback            | `appraisal_status`                        | `submitEmployeeFeedback`                                   | in-app, email (+SMS when escalated) |
+| Appraisal decision            | `appraisal_status`                        | `decide`                                                   | in-app, email                       |
+| Meeting invited               | `meeting_invitation`                      | `MeetingService::createMeeting`                            | in-app, email                       |
+| Meeting RSVP                  | `meeting_invitation`                      | `confirmAttendance` / `declineAttendance`                  | in-app, email                       |
+| Meeting cancelled             | `meeting_invitation`                      | `cancelMeeting`                                            | in-app, email                       |
+| Financial year closing        | `financial_year_closing`                  | `cron/scheduled_notifications.php`                         | in-app, email                       |
+| Monthly roster reminder       | `leave_roster_monthly`                    | `cron/scheduled_notifications.php`                         | in-app, email                       |
 
 **Every** trigger is dispatched AFTER the business transaction commits, and each
 notification routine swallows its own failures: a leave application that saves
@@ -354,11 +356,11 @@ back because a mail server hiccuped.
 
 **Every** in-house notification is also sent by email, at both write paths:
 
-* `NotificationDispatcher::dispatch()` adds `CHANNEL_EMAIL` whenever
+- `NotificationDispatcher::dispatch()` adds `CHANNEL_EMAIL` whenever
   `CHANNEL_IN_APP` was requested, so no caller can forget the channel — the
   table above stays accurate by construction, and a future caller passing
   `[in_app]` alone still gets the email twin.
-* `NotificationService::sendInApp()` (the legacy direct-writer used by vault,
+- `NotificationService::sendInApp()` (the legacy direct-writer used by vault,
   HR policy, financial year, delegation, complaints, payroll and attendance
   alerts) queues an email row itself after writing the bell, with type
   `in_app_mirror` and dedupe key `inapp:{notifications.id}` — one bell, one
@@ -416,12 +418,12 @@ financial year inside the warning window, then removes it.
 
 ## K.11 The in-app inbox
 
-| Endpoint | Purpose |
-|---|---|
-| `GET /api/notifications` | Paginated inbox. `page`, `per_page` (max 50), `filter=all\|unread\|read`, `category` |
-| `GET /api/notifications/unread` | Small unread-only payload for the bell (`limit`, default 5) |
-| `POST /api/notifications/{id}/read` | Mark one read. 404 for a row that is not yours |
-| `POST /api/notifications/read-all` | Mark every unread read; returns the new count |
+| Endpoint                            | Purpose                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------ |
+| `GET /api/notifications`            | Paginated inbox. `page`, `per_page` (max 50), `filter=all\|unread\|read`, `category` |
+| `GET /api/notifications/unread`     | Small unread-only payload for the bell (`limit`, default 5)                          |
+| `POST /api/notifications/{id}/read` | Mark one read. 404 for a row that is not yours                                       |
+| `POST /api/notifications/read-all`  | Mark every unread read; returns the new count                                        |
 
 The response envelope keeps its original `notifications` + `unread_count` keys
 so existing clients keep working, and adds `total`/`page`/`pages`/`categories`.
@@ -456,18 +458,18 @@ php tools/generate-vapid-keys.php                       # new, self-verified VAP
 The diagnostics probe the transports rather than trusting that a config key
 exists. Current state on this machine:
 
-| Channel | State | Notes |
-|---|---|---|
-| Email (SMTP) | working | `smtp.gmail.com:587` TLS, verified by live send |
-| Email links | working | `FRONTEND_URL` set; the "Open MUWASCO HR" button resolves |
-| Web push | working | Valid VAPID pair, `sw.js` present, 1 browser subscribed |
-| SMS (httpSMS) | configured | `HTTPSMS_API_KEY` / `HTTPSMS_SENDER_PHONE` are now set; the gateway is a real Android phone that must be online and signed in |
-| Queue delivery | working | Windows scheduled tasks installed (see below) |
+| Channel        | State      | Notes                                                                                                                         |
+| -------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Email (SMTP)   | working    | `smtp.gmail.com:587` TLS, verified by live send                                                                               |
+| Email links    | working    | `FRONTEND_URL` set; the "Open MUWASCO HR" button resolves                                                                     |
+| Web push       | working    | Valid VAPID pair, `sw.js` present, 1 browser subscribed                                                                       |
+| SMS (httpSMS)  | configured | `HTTPSMS_API_KEY` / `HTTPSMS_SENDER_PHONE` are now set; the gateway is a real Android phone that must be online and signed in |
+| Queue delivery | working    | Windows scheduled tasks installed (see below)                                                                                 |
 
 > **Leave notifications use SMS alongside email and in-app.** `LeaveNotificationService`
 > dispatches to `in_app`, `email`, and `sms`. SMS delivery is processed asynchronously
 > by `notification_worker.php` via `HttpSmsProvider` (using recipient phone numbers from
-> `employees.phone`). Note that a *newly submitted* application notifies the **approver(s)**,
+> `employees.phone`). Note that a _newly submitted_ application notifies the **approver(s)**,
 > not the applicant; the applicant receives notifications when the application moves stage,
 > is approved, or is rejected.
 
@@ -477,12 +479,12 @@ Queueing is only half the system. Without a scheduler draining the queue,
 notifications sit in `notification_logs` as `pending` forever and **look**
 configured while nothing is ever sent. Four tasks are installed:
 
-| Task | Schedule | Script |
-|---|---|---|
-| `MUWASCO HR - Notification Worker` | every 1 minute | `cron/notification_worker.php` |
-| `MUWASCO HR - Attendance Reminders` | every 5 minutes | `cron/attendance_reminders.php` |
-| `MUWASCO HR - Scheduled Notifications` | daily 07:00 | `cron/scheduled_notifications.php` |
-| `MUWASCO HR - Auto Clockout` | daily 18:30 | `cron/auto_clockout.php` |
+| Task                                   | Schedule        | Script                             |
+| -------------------------------------- | --------------- | ---------------------------------- |
+| `MUWASCO HR - Notification Worker`     | every 1 minute  | `cron/notification_worker.php`     |
+| `MUWASCO HR - Attendance Reminders`    | every 5 minutes | `cron/attendance_reminders.php`    |
+| `MUWASCO HR - Scheduled Notifications` | daily 07:00     | `cron/scheduled_notifications.php` |
+| `MUWASCO HR - Auto Clockout`           | daily 18:30     | `cron/auto_clockout.php`           |
 
 ```powershell
 schtasks /query /tn "MUWASCO HR - Notification Worker" /v /fo LIST
@@ -498,14 +500,14 @@ The failure this subsystem hides best is **a stuck worker**. Three settings let
 one hung process become a total delivery outage, because the queue is only ever
 drained by a process that is allowed to start:
 
-* **`MultipleInstancesPolicy = IgnoreNew`.** If a run is still alive when the
-  next minute ticks, Task Scheduler *refuses* the new one. `Last Result` becomes
+- **`MultipleInstancesPolicy = IgnoreNew`.** If a run is still alive when the
+  next minute ticks, Task Scheduler _refuses_ the new one. `Last Result` becomes
   `-2147020576` (`0x800710E0`, "Launch request ignored, instance already
   running", event 322) and `Status` sticks at `Running` forever. Nothing is
   written to the app log - the queue simply stops moving.
-* **The default `ExecutionTimeLimit` is `PT72H`.** Without an explicit limit a
+- **The default `ExecutionTimeLimit` is `PT72H`.** Without an explicit limit a
   hung worker keeps its slot for **three days** before Windows kills it.
-* **PHP CLI runs with `max_execution_time = 0`.** PHP will never abort, so a
+- **PHP CLI runs with `max_execution_time = 0`.** PHP will never abort, so a
   blocking network call (a stalling SMTP handshake, a dead SMS gateway) is
   unbounded unless the client sets its own timeout. That is why
   `NotificationService::sendEmail()` sets `$mail->Timeout` from `MAIL_TIMEOUT`
@@ -514,18 +516,18 @@ drained by a process that is allowed to start:
 All four tasks are registered with an explicit `ExecutionTimeLimit` and
 `StartWhenAvailable`, so a hang self-heals and a missed window is caught up:
 
-| Task | `ExecutionTimeLimit` |
-|---|---|
-| Notification Worker | `PT10M` |
-| Attendance Reminders | `PT10M` |
-| Scheduled Notifications | `PT1H` |
-| Auto Clockout | `PT1H` |
+| Task                    | `ExecutionTimeLimit` |
+| ----------------------- | -------------------- |
+| Notification Worker     | `PT10M`              |
+| Attendance Reminders    | `PT10M`              |
+| Scheduled Notifications | `PT1H`               |
+| Auto Clockout           | `PT1H`               |
 
 **Triage order when a notification does not arrive:**
 
 1. `SELECT id, status, channel, attempts, failure_reason FROM notification_logs
-   WHERE status <> 'sent' ORDER BY id DESC` - a row here with `status='pending'`
-   means the *queue* is fine and the *drainer* is not. `status='sending'` means
+WHERE status <> 'sent' ORDER BY id DESC` - a row here with `status='pending'`
+   means the _queue_ is fine and the _drainer_ is not. `status='sending'` means
    a worker claimed the row and died.
 2. `schtasks /query /tn "MUWASCO HR - Notification Worker" /v /fo LIST` - a
    non-zero `Last Result` (especially `-2147020576`) means runs are being
@@ -567,7 +569,3 @@ fails with `error:02001003:system library:fopen:No such process`, and EC key
 generation fails unless a config path is passed explicitly. SMTP is unaffected
 (PHPMailer uses stream sockets, not `openssl_pkey_new`). Any future code that
 generates keys must pass `'config' => 'C:\xampp\php\extras\ssl\openssl.cnf'`.
-
-
-
-

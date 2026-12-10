@@ -84,20 +84,11 @@ class AuthenticationMiddleware extends BaseMiddleware
         self::denyUnauthenticated();
     }
 
-    /**
-     * Current request as "METHOD /path" with the /hrdemo and /api prefixes
-     * stripped (mirrors the ApiRouter normalization in api.php).
-     */
+    /** Current request as "METHOD /path" with its app mount and API prefixes stripped. */
     public static function currentRoute(): string
     {
         $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
-        $uri = $_SERVER['REQUEST_URI'] ?? '/';
-        $path = parse_url($uri, PHP_URL_PATH) ?: '/';
-        $path = preg_replace('#^/hrdemo#', '', $path) ?? $path;
-        $path = preg_replace('#^/api#', '', $path) ?? $path;
-        $path = '/' . trim((string) $path, '/');
-
-        return $method . ' ' . $path;
+        return $method . ' ' . \App\Core\Request::normalizeApiUri();
     }
 
     /**

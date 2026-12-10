@@ -6,31 +6,31 @@
 
 Employees clock in and out (with geo-location and IP capture); HR monitors organisation-wide presence in real time and through the reporting module. This repository's active branch also adds **push/SMS clock-in reminders** (see [Notifications](NOTIFICATIONS.md)).
 
-| | |
-|---|---|
-| Controller | `App\Controllers\AttendanceController`, `App\Controllers\Reports\AttendanceReportController` |
-| Services | `AttendanceService`, `AttendanceDashboardService`, `AttendanceReminderEligibilityService` (+ `EligibilityResult`), `CalendarContextService` |
-| Repositories | `AttendanceRepository` |
-| Helpers | `AppTime` (timezone consistency), `GeoLocation` (distance / geofence checks) |
-| Tables | `attendance` (see migrations 006, 020–022, 026, 112; indexes 006 + 033) |
-| Tests | `tests/Unit/Services/AttendanceStatusResolutionTest.php`, `tests/AttendanceReportQueryServiceTest.php`; frontend `AttendanceDashboard.test.jsx`, `AttendanceReport.test.jsx` |
-| Frontend | attendance dashboard(s), **My Attendance**, HR employee history, Reports → Attendance |
+|              |                                                                                                                                                                              |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Controller   | `App\Controllers\AttendanceController`, `App\Controllers\Reports\AttendanceReportController`                                                                                 |
+| Services     | `AttendanceService`, `AttendanceDashboardService`, `AttendanceReminderEligibilityService` (+ `EligibilityResult`), `CalendarContextService`                                  |
+| Repositories | `AttendanceRepository`                                                                                                                                                       |
+| Helpers      | `AppTime` (timezone consistency), `GeoLocation` (distance / geofence checks)                                                                                                 |
+| Tables       | `attendance` (see migrations 006, 020–022, 026, 112; indexes 006 + 033)                                                                                                      |
+| Tests        | `tests/Unit/Services/AttendanceStatusResolutionTest.php`, `tests/AttendanceReportQueryServiceTest.php`; frontend `AttendanceDashboard.test.jsx`, `AttendanceReport.test.jsx` |
+| Frontend     | attendance dashboard(s), **My Attendance**, HR employee history, Reports → Attendance                                                                                        |
 
 ## Endpoints
 
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/attendance/today` | Current user's today status (clocked in? open session?) |
-| POST | `/attendance/clock-in` | Clock in — captures coordinates + IP, geofence-checked |
-| POST | `/attendance/clock-out` | Close the open session, compute worked time |
-| POST | `/attendance/auto-clockout` | Cron endpoint that closes forgotten open sessions (scheduled in [DEPLOYMENT.md](DEPLOYMENT.md)) |
-| GET | `/attendance/my-records` | Current user's history |
-| GET | `/attendance/dashboard` | Personal attendance dashboard |
-| GET | `/attendance/hr-dashboard` | HR organisation-wide view |
-| GET | `/attendance/hr-employee-history` | Per-employee history for HR |
-| GET | `/attendance/employee/{id}` | Attendance for one employee |
-| GET/POST | `/attendance` | Admin list / manual create |
-| GET/PUT/DELETE | `/attendance/{id}` | Admin record detail / correction / removal |
+| Method         | Path                              | Purpose                                                                                         |
+| -------------- | --------------------------------- | ----------------------------------------------------------------------------------------------- |
+| GET            | `/attendance/today`               | Current user's today status (clocked in? open session?)                                         |
+| POST           | `/attendance/clock-in`            | Clock in — captures coordinates + IP, geofence-checked                                          |
+| POST           | `/attendance/clock-out`           | Close the open session, compute worked time                                                     |
+| POST           | `/attendance/auto-clockout`       | Cron endpoint that closes forgotten open sessions (scheduled in [DEPLOYMENT.md](DEPLOYMENT.md)) |
+| GET            | `/attendance/my-records`          | Current user's history                                                                          |
+| GET            | `/attendance/dashboard`           | Personal attendance dashboard                                                                   |
+| GET            | `/attendance/hr-dashboard`        | HR organisation-wide view                                                                       |
+| GET            | `/attendance/hr-employee-history` | Per-employee history for HR                                                                     |
+| GET            | `/attendance/employee/{id}`       | Attendance for one employee                                                                     |
+| GET/POST       | `/attendance`                     | Admin list / manual create                                                                      |
+| GET/PUT/DELETE | `/attendance/{id}`                | Admin record detail / correction / removal                                                      |
 
 Reporting endpoints live under `/reports/attendance/*` (options, summary, trends, by-status, by-department, late-arrivals, working-hours, insights, compliance, employees, records, export) — see [reports.md](reports.md).
 

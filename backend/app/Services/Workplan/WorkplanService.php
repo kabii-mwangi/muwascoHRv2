@@ -139,6 +139,14 @@ class WorkplanService
             return ['1=1', []];
         }
 
+        if ($scope['is_sub_section_head']) {
+            if ($view !== 'subsection' || $scope['subsection_id'] === null) {
+                return ['1=0', []];
+            }
+
+            return ['w.subsection_id = ?', [(int) $scope['subsection_id']]];
+        }
+
         // The HR manager may open the Managing Director tier and there sees
         // the organisation-wide workplan; every other tier stays pinned to
         // the HR/Admin department (their own unit).
@@ -170,12 +178,6 @@ class WorkplanService
         }
 
         if ($view === 'subsection') {
-            if ($scope['is_sub_section_head'] && $scope['subsection_id'] !== null) {
-                return $this->departmentBoundScope($scope, [
-                    "w.subsection_id = ? AND c.department_id = ? AND " . $this->effectiveLevelSql() . " = 'subsection'",
-                    [(int) $scope['subsection_id'], (int) $scope['department_id']],
-                ]);
-            }
             if ($scope['is_section_head'] && $scope['section_id'] !== null) {
                 return $this->departmentBoundScope($scope, [
                     "w.subsection_id IN (SELECT id FROM subsections WHERE section_id = ?) AND c.department_id = ? AND " . $this->effectiveLevelSql() . " = 'subsection'",
@@ -190,6 +192,28 @@ class WorkplanService
 
         // md (non-broad caller) and department — the caller's own department.
         return $this->departmentWhere($scope);
+    }
+
+    /**
+     * Source activities for subsection heads come from their parent section.
+     * Their workplan view remains scoped to their own subsection.
+     */
+    public function sourceActivityScope(array $scope, string $view): array
+    {
+        if ($scope['is_sub_section_head']) {
+            if ($scope['section_id'] === null
+                || $scope['subsection_id'] === null
+                || $scope['department_id'] === null) {
+                return ['1=0', []];
+            }
+
+            return [
+                'w.section_id = ? AND w.subsection_id IS NULL AND c.department_id = ?',
+                [(int) $scope['section_id'], (int) $scope['department_id']],
+            ];
+        }
+
+        return $this->viewScope($scope, $view);
     }
 
     /**
@@ -557,7 +581,11 @@ class WorkplanService
      * the caller's organisational scope. Mirrors OrgScope::scopeWhere() but
      * for an already-loaded row instead of SQL.
      */
-    public function objectiveWithinScope(array $scope, array $ref): bool
+    public function objectiveWithinScope(
+        array $scope,
+        array $ref,
+        bool $allowParentSectionForSubsectionHead = false
+    ): bool
     {
         if ($this->isBroadWorkplan($scope) && !$this->isHrDeptHead($scope)) {
             return true;
@@ -569,7 +597,14 @@ class WorkplanService
             ? (int) $ref['contract_department_id'] : null;
 
         if ($scope['is_sub_section_head']) {
-            return $scope['subsection_id'] !== null && $subsectionId === (int) $scope['subsection_id'];
+            if ($scope['subsection_id'] !== null && $subsectionId === (int) $scope['subsection_id']) {
+                return true;
+            }
+
+            return $allowParentSectionForSubsectionHead
+                && $scope['section_id'] !== null
+                && $sectionId === (int) $scope['section_id']
+                && $subsectionId === null;
         }
 
         if ($scope['is_section_head']) {
@@ -712,7 +747,7 @@ class WorkplanService
             'section_id'             => $parent['section_id'],
             'subsection_id'          => $parent['subsection_id'],
             'contract_department_id' => $parent['contract_department_id'],
-        ])) {
+        ], !$strictLevel)) {
             return 'You cannot link this objective under a parent outside your organisational scope.';
         }
 

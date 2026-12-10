@@ -31,7 +31,13 @@ function StatCard({
  * unit, completion gauge, status breakdown, the cascaded-vs-local split and
  * budget allocation.
  */
-export default function WorkplanDashboard({ summary }: { summary: WorkplanSummary | null }) {
+export default function WorkplanDashboard({
+  summary,
+  showCascadeSummary = true,
+}: {
+  summary: WorkplanSummary | null;
+  showCascadeSummary?: boolean;
+}) {
   if (!summary) return null;
   const t = summary.totals;
   const fy = summary.active_financial_year;
@@ -101,23 +107,29 @@ export default function WorkplanDashboard({ summary }: { summary: WorkplanSummar
           label="Awaiting Action"
           value={t.awaiting_action}
           tone="text-purple-600 dark:text-purple-400"
-          hint="Cascaded, not started"
+          hint={showCascadeSummary ? 'Cascaded, not started' : 'Not started'}
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 text-xs">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 dark:bg-indigo-900/30 px-3 py-1 font-medium text-indigo-700 dark:text-indigo-300">
-          Cascaded from supervisor: <strong>{t.cascaded_count}</strong>
-        </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 dark:bg-teal-900/30 px-3 py-1 font-medium text-teal-700 dark:text-teal-300">
-          Locally created: <strong>{t.local_count}</strong>
-        </span>
-        {t.budget_total > 0 && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 dark:bg-slate-700 px-3 py-1 font-medium text-gray-600 dark:text-gray-300">
-            Budget allocated: KES {Number(t.budget_total).toLocaleString()}
-          </span>
-        )}
-      </div>
+      {(showCascadeSummary || t.budget_total > 0) && (
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          {showCascadeSummary && (
+            <>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 dark:bg-indigo-900/30 px-3 py-1 font-medium text-indigo-700 dark:text-indigo-300">
+                Cascaded from supervisor: <strong>{t.cascaded_count}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 dark:bg-teal-900/30 px-3 py-1 font-medium text-teal-700 dark:text-teal-300">
+                Locally created: <strong>{t.local_count}</strong>
+              </span>
+            </>
+          )}
+          {t.budget_total > 0 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 dark:bg-slate-700 px-3 py-1 font-medium text-gray-600 dark:text-gray-300">
+              Budget allocated: KES {Number(t.budget_total).toLocaleString()}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

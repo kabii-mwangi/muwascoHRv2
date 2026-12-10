@@ -228,15 +228,7 @@ class ApiRouter
     public function dispatch(): void
     {
         $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-        $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
-        
-        // Remove /hrdemo prefix and /api prefix
-        $path = preg_replace('#^/hrdemo#', '', $uri);
-        $path = preg_replace('#^/api#', '', $path);
-        $path = '/' . trim($path, '/');
-        if ($path === '/') {
-            $path = '/';
-        }
+        $path = \App\Core\Request::normalizeApiUri();
 
         foreach ($this->routes as $route) {
             if ($route['method'] !== $method) {

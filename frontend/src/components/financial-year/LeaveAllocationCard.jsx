@@ -29,16 +29,35 @@ const LeaveAllocationCard = ({ financialYears, preselectedEmployeeId, canAllocat
     () => selectedEmployee?.employment_type === 'csuite',
     [selectedEmployee?.employment_type],
   );
+  const isSelectedEmployeeTerminalEligible = selectedEmployee?.terminal_leave_eligible === true;
+  const terminalLeaveType = useMemo(
+    () => leaveTypes.find((lt) => lt.name?.trim().toLowerCase() === 'terminal leave'),
+    [leaveTypes],
+  );
+  const applicableLeaveTypes = useMemo(
+    () =>
+      leaveTypes.filter(
+        (lt) => lt.id !== terminalLeaveType?.id || isSelectedEmployeeTerminalEligible,
+      ),
+    [leaveTypes, terminalLeaveType?.id, isSelectedEmployeeTerminalEligible],
+  );
 
   // Pre-check Select All when a C-suite employee is selected.
   useEffect(() => {
     if (!isSelectedEmployeeCsuite) return;
     setSelectAll(true);
-    setFormData({
-      ...formData,
-      leave_types: leaveTypes.length > 0 ? leaveTypes.map((lt) => lt.id) : [],
-    });
-  }, [isSelectedEmployeeCsuite, leaveTypes]);
+  }, [isSelectedEmployeeCsuite]);
+
+  useEffect(() => {
+    setFormData((prev) => ({
+      ...prev,
+      leave_types: selectAll
+        ? applicableLeaveTypes.map((lt) => lt.id)
+        : terminalLeaveType && !isSelectedEmployeeTerminalEligible
+          ? prev.leave_types.filter((id) => id !== terminalLeaveType.id)
+          : prev.leave_types,
+    }));
+  }, [applicableLeaveTypes, isSelectedEmployeeTerminalEligible, selectAll, terminalLeaveType]);
 
   useEffect(() => {
     fetchData();
@@ -83,16 +102,20 @@ const LeaveAllocationCard = ({ financialYears, preselectedEmployeeId, canAllocat
     setSelectAll(checked);
     setFormData({
       ...formData,
-      leave_types: checked ? leaveTypes.map((lt) => lt.id) : [],
+      leave_types: checked ? applicableLeaveTypes.map((lt) => lt.id) : [],
     });
   };
 
   const handleLeaveTypeChange = (leaveTypeId, checked) => {
+    if (leaveTypeId === terminalLeaveType?.id && !isSelectedEmployeeTerminalEligible) {
+      return;
+    }
+
     const newLeaveTypes = checked
       ? [...formData.leave_types, leaveTypeId]
       : formData.leave_types.filter((id) => id !== leaveTypeId);
 
-    setSelectAll(newLeaveTypes.length === leaveTypes.length);
+    setSelectAll(newLeaveTypes.length === applicableLeaveTypes.length);
     setFormData({ ...formData, leave_types: newLeaveTypes });
   };
 
@@ -127,12 +150,13 @@ const LeaveAllocationCard = ({ financialYears, preselectedEmployeeId, canAllocat
           financial_year_id: '',
           leave_types: [],
         });
+        setSelectedEmployee(null);
         setSelectAll(false);
       } else {
         alert('Failed: ' + result.message);
       }
     } catch (error) {
-      alert('Error allocating leave');
+      alert(error.response?.data?.message || 'Error allocating leave');
       console.error(error);
     } finally {
       setAllocating(false);
@@ -183,10 +207,11 @@ const LeaveAllocationCard = ({ financialYears, preselectedEmployeeId, canAllocat
             <Combobox
               value={formData.employee_id}
               onChange={(id) => {
-                setFormData({ ...formData, employee_id: id });
-                setSelectedEmployee(
-                  id ? employees.find((emp) => String(emp.id) === id) || null : null,
-                );
+                const employee = id
+                  ? employees.find((emp) => String(emp.id) === id) || null
+                  : null;
+                setFormData((prev) => ({ ...prev, employee_id: id }));
+                setSelectedEmployee(employee);
               }}
               options={employeeOptions}
               placeholder="Search employees by name"
@@ -227,6 +252,12 @@ const LeaveAllocationCard = ({ financialYears, preselectedEmployeeId, canAllocat
               permanent-employee rate — all leave types are pre-selected.
             </p>
           )}
+          {terminalLeaveType && (
+            <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
+              Terminal Leave provides 30 calendar days and is available only to employees older
+              than 55. Weekends and public holidays count toward these days.
+            </p>
+          )}
           <div className="border border-gray-300 dark:border-slate-600 rounded-md p-4">
             <div className="mb-3">
               <label className="flex items-center">
@@ -242,17 +273,30 @@ const LeaveAllocationCard = ({ financialYears, preselectedEmployeeId, canAllocat
               </label>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-              {leaveTypes.map((lt) => (
-                <label key={lt.id} className="flex items-center">
-                  <input
-                    type="checkbox"
-                    checked={formData.leave_types.includes(lt.id)}
-                    onChange={(e) => handleLeaveTypeChange(lt.id, e.target.checked)}
-                    className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
-                  />
-                  <span className="ml-2 text-sm text-gray-700 dark:text-gray-200">{lt.name}</span>
-                </label>
-              ))}
+              {leaveTypes.map((lt) => {
+                const isTerminalLeave = lt.id === terminalLeaveType?.id;
+                const isDisabled = isTerminalLeave && !isSelectedEmployeeTerminalEligible;
+
+                return (
+                  <label key={lt.id} className="flex items-center">
+                    <input
+                      type="checkbox"
+                      checked={formData.leave_types.includes(lt.id)}
+                      onChange={(e) => handleLeaveTypeChange(lt.id, e.target.checked)}
+                      disabled={isDisabled}
+                      className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
+                    />
+                    <span className="ml-2 text-sm text-gray-700 dark:text-gray-200">
+                      {lt.name}
+                      {isDisabled && (
+                        <span className="ml-1 text-xs text-gray-500 dark:text-gray-400">
+                          (employees older than 55 only)
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                );
+              })}
             </div>
           </div>
         </div>

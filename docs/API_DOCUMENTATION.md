@@ -1,6 +1,7 @@
 # API Documentation
 
 ## Base URL
+
 ```
 http://localhost/hrdemo/api
 ```
@@ -10,6 +11,7 @@ http://localhost/hrdemo/api
 All API endpoints require authentication via JWT token or session cookie.
 
 ### Headers
+
 ```
 Authorization: Bearer {token}
 Content-Type: application/json
@@ -47,9 +49,11 @@ sequenceDiagram
 ### Login Process (Fixed)
 
 #### POST /auth/login
+
 Login user and get JWT token.
 
 **Request:**
+
 ```json
 {
   "email": "user@example.com",
@@ -58,6 +62,7 @@ Login user and get JWT token.
 ```
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -76,6 +81,7 @@ Login user and get JWT token.
 ```
 
 **Error Responses:**
+
 - `400` - Email and password are required
 - `401` - Invalid credentials / User account is inactive
 - `500` - Database connection failed or server error
@@ -83,9 +89,11 @@ Login user and get JWT token.
 **Bug Fix Applied:** The `updateLastLogin()` method in `AuthService` was updating a non-existent `last_login` column. It now correctly updates the `last_activity` column that exists in the `users` table schema.
 
 #### POST /auth/logout
+
 Logout user and invalidate token.
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -121,9 +129,11 @@ sequenceDiagram
 ### Dashboard Endpoints (Fixed)
 
 #### GET /api/dashboard/stats
+
 Get dashboard statistics.
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -139,6 +149,7 @@ Get dashboard statistics.
 ```
 
 **Bug Fixes Applied:**
+
 1. Added missing dashboard routes in `api.php` - routes were not defined so requests fell through to the 404 handler
 2. Fixed Vite proxy configuration in `frontend/vite.config.js`:
    - Changed target from `http://127.0.0.1:8000` to `http://localhost`
@@ -149,9 +160,11 @@ Get dashboard statistics.
    - Added try/catch error handling so database errors return defaults instead of 500
 
 #### GET /api/dashboard/charts/attendance
+
 Get attendance chart data.
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -168,9 +181,11 @@ Get attendance chart data.
 ```
 
 #### GET /api/dashboard/charts/departments
+
 Get employee distribution by department.
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -241,9 +256,11 @@ flowchart TD
 ### Employees
 
 #### GET /employees
+
 Get all employees with pagination.
 
 **Query Parameters:**
+
 - `page` (optional): Page number (default: 1)
 - `limit` (optional): Items per page (default: 30)
 - `search` (optional): Search term
@@ -252,6 +269,7 @@ Get all employees with pagination.
 - `employee_status` (optional): Filter by status
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -277,9 +295,11 @@ Get all employees with pagination.
 ```
 
 #### GET /employees/{id}
+
 Get single employee by ID.
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -299,9 +319,11 @@ Get single employee by ID.
 ```
 
 #### POST /employees
+
 Create new employee.
 
 **Request:**
+
 ```json
 {
   "employee_id": "EMP001",
@@ -319,6 +341,7 @@ Create new employee.
 ```
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -330,9 +353,11 @@ Create new employee.
 ```
 
 #### PUT /employees/{id}
+
 Update employee.
 
 **Request:**
+
 ```json
 {
   "first_name": "John Updated",
@@ -341,9 +366,11 @@ Update employee.
 ```
 
 #### DELETE /employees/{id}
+
 Delete employee.
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -354,9 +381,11 @@ Delete employee.
 ### Departments
 
 #### GET /departments
+
 Get all departments.
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -372,9 +401,11 @@ Get all departments.
 ```
 
 #### POST /departments
+
 Create department.
 
 **Request:**
+
 ```json
 {
   "name": "IT",
@@ -385,14 +416,17 @@ Create department.
 ### Attendance
 
 #### GET /attendance
+
 Get attendance records.
 
 **Query Parameters:**
+
 - `page` (optional): Page number
 - `limit` (optional): Items per page
 - `date` (optional): Filter by date (YYYY-MM-DD)
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -407,12 +441,15 @@ Get attendance records.
 ```
 
 #### GET /attendance/today
+
 Get today's attendance records.
 
 #### GET /attendance/dashboard
+
 Get attendance data for dashboard widgets.
 
 #### GET /attendance/hr-dashboard
+
 Organisation-wide attendance monitoring dashboard (HR/authorised users; requires `attendance.view`).
 All statuses are computed server-side by `AttendanceDashboardService` — the single
 source of truth for attendance status (the client never derives statuses).
@@ -421,6 +458,7 @@ source of truth for attendance status (the client never derives statuses).
 \* Under the approved business rule, an expected employee with no clock-in is **ABSENT immediately** (no grace period), so NOT_CLOCKED_IN does not occur unless the service's `NOT_CLOCKED_IN_GRACE_ENABLED` switch is flipped.
 
 **Query Parameters:**
+
 - `date` (optional): Date to view, YYYY-MM-DD (default: today)
 - `department_id`, `section_id` (optional): scope summary + rows
 - `status` (optional): row filter by status constant (e.g. ABSENT)
@@ -431,34 +469,42 @@ source of truth for attendance status (the client never derives statuses).
 **Response:** `{ date, is_today, context, summary, employees[], pagination, departments[], trend[], absent_employees[], statuses[] }`
 
 #### GET /attendance/hr-employee-history
+
 Employee profile + recent attendance history for the dashboard detail modal
 (requires `attendance.view`). Uses the live schema directly.
 
 **Query Parameters:** `employee_id` (required), `start_date`, `end_date`, `limit`.
 
 #### GET /attendance/employee/{employeeId}
+
 Get attendance for a specific employee.
 
 ### Leave
 
 #### GET /leave
+
 Get leave records.
 
 **Query Parameters:**
+
 - `page` (optional): Page number
 - `limit` (optional): Items per page
 - `status` (optional): Filter by status (pending, approved, rejected, cancelled)
 
 #### GET /leave/types
+
 Get all leave types.
 
 #### GET /leave/holidays
+
 Get public holidays.
 
 #### POST /leave/apply
+
 Apply for leave.
 
 **Request:**
+
 ```json
 {
   "leave_type_id": 1,
@@ -469,12 +515,15 @@ Apply for leave.
 ```
 
 #### PUT /leave/{leaveApplication}/approve
+
 Approve leave application.
 
 #### PUT /leave/{leaveApplication}/reject
+
 Reject leave application.
 
 #### PUT /leave/{leaveApplication}/cancel
+
 Cancel leave application.
 
 ---
@@ -482,12 +531,15 @@ Cancel leave application.
 ## Reports
 
 #### GET /reports/employees
+
 Get employees report.
 
 #### GET /reports/leave
+
 Get leave report.
 
 #### GET /reports/attendance
+
 Get the legacy aggregated attendance report (summary + per-employee rows).
 Backward compatible; the Attendance Reports module uses the dedicated
 endpoints below instead.
@@ -499,6 +551,7 @@ All endpoints below require the `reports:view` permission
 organisational scope server-side. They share one filter contract:
 
 **Query Parameters:**
+
 - `from` / `to` (optional): Reporting period `YYYY-MM-DD`. Defaults to the
   current month.
 - `department_id`, `office_id`, `employee_id`, `employee_type` (optional):
@@ -514,20 +567,20 @@ organisational scope server-side. They share one filter contract:
 
 **Endpoints:**
 
-| Endpoint | Purpose |
-| --- | --- |
-| `GET /reports/attendance/options` | Filter dropdown values (departments, offices, employee types, statuses) |
-| `GET /reports/attendance/summary` | KPI cards + compliance headline for the period |
-| `GET /reports/attendance/trends` | Attendance trend, auto-grouped daily / weekly / monthly |
-| `GET /reports/attendance/by-status` | Status distribution (present/late/missing/auto/on-leave/absent) |
-| `GET /reports/attendance/by-department` | Department attendance performance |
-| `GET /reports/attendance/late-arrivals` | Late arrival totals, repeat offenders, top departments |
-| `GET /reports/attendance/working-hours` | Working-hours totals, averages and trend |
-| `GET /reports/attendance/insights` | Dynamically computed insight bullets |
-| `GET /reports/attendance/compliance` | Compliance rate + per-bucket series + lowest buckets |
-| `GET /reports/attendance/employees` | Paginated per-employee attendance summary |
-| `GET /reports/attendance/records` | Drill-down daily attendance rows for one employee (`employee_id` required) |
-| `GET /reports/attendance/export` | CSV export honouring all active filters |
+| Endpoint                                | Purpose                                                                    |
+| --------------------------------------- | -------------------------------------------------------------------------- |
+| `GET /reports/attendance/options`       | Filter dropdown values (departments, offices, employee types, statuses)    |
+| `GET /reports/attendance/summary`       | KPI cards + compliance headline for the period                             |
+| `GET /reports/attendance/trends`        | Attendance trend, auto-grouped daily / weekly / monthly                    |
+| `GET /reports/attendance/by-status`     | Status distribution (present/late/missing/auto/on-leave/absent)            |
+| `GET /reports/attendance/by-department` | Department attendance performance                                          |
+| `GET /reports/attendance/late-arrivals` | Late arrival totals, repeat offenders, top departments                     |
+| `GET /reports/attendance/working-hours` | Working-hours totals, averages and trend                                   |
+| `GET /reports/attendance/insights`      | Dynamically computed insight bullets                                       |
+| `GET /reports/attendance/compliance`    | Compliance rate + per-bucket series + lowest buckets                       |
+| `GET /reports/attendance/employees`     | Paginated per-employee attendance summary                                  |
+| `GET /reports/attendance/records`       | Drill-down daily attendance rows for one employee (`employee_id` required) |
+| `GET /reports/attendance/export`        | CSV export honouring all active filters                                    |
 
 Absence is never "employees minus records": per working day it is
 `expected - present - on-leave`, skipping weekends and public holidays
@@ -535,9 +588,11 @@ Absence is never "employees minus records": per working day it is
 each date.
 
 #### GET /reports/{type}/export/{format}
+
 Export report.
 
 **Parameters:**
+
 - `type`: employees, leave, attendance, or appraisal
 - `format`: pdf, csv, or excel
 
@@ -552,9 +607,11 @@ the `audit:view` permission (export requires `audit:export`).
 ### Endpoints
 
 #### GET /api/audit
+
 Get a paginated, searchable, filterable, sortable list of audit logs.
 
 **Query Parameters:**
+
 - `page` (optional): Page number (default: 1)
 - `per_page` (optional): Items per page (default: 20, max: 100)
 - `sort` (optional): Sort column — `created_at`, `action`, `module`, `user_name_snapshot`, `user_role_snapshot`, `status`, `ip_address`, `id` (default: `created_at`)
@@ -572,6 +629,7 @@ Get a paginated, searchable, filterable, sortable list of audit logs.
 - `search` (optional): Full-text search across description, target_name, user_name_snapshot, and ip_address
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -608,9 +666,11 @@ Get a paginated, searchable, filterable, sortable list of audit logs.
 ```
 
 #### GET /api/audit/statistics
+
 Get summary statistics for the audit dashboard cards.
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -630,9 +690,11 @@ Get summary statistics for the audit dashboard cards.
 ```
 
 #### GET /api/audit/filters
+
 Get distinct values for filter dropdowns (actions, modules, roles, status, users).
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -648,9 +710,11 @@ Get distinct values for filter dropdowns (actions, modules, roles, status, users
 ```
 
 #### GET /api/audit/{id}
+
 Get a single audit log by ID, with decoded JSON columns (`old_values`, `new_values`, `metadata`).
 
 **Response:**
+
 ```json
 {
   "success": true,
@@ -678,14 +742,17 @@ Get a single audit log by ID, with decoded JSON columns (`old_values`, `new_valu
 ```
 
 #### GET /api/audit/export?format=csv
+
 Export audit logs as CSV, honoring active filters. Requires `audit:export` permission.
 
 **Query Parameters:**
+
 - Same filter parameters as `GET /api/audit` (action, module, user_id, status, date_from, date_to, search)
 
 **Response:** CSV file download with columns: ID, Timestamp, User, Role, Action, Module, Description, Target Type, Target ID, Target Name, IP Address, Location, Status.
 
 #### GET /api/audit-logs (alias)
+
 Alias for `GET /api/audit`. Returns the same paginated list.
 
 ---
@@ -717,10 +784,12 @@ All errors follow this format:
 ## Rate Limiting
 
 API endpoints are rate limited to:
+
 - 100 requests per minute per user
 - 200 requests per minute per IP
 
 Rate limit headers are included in responses:
+
 ```
 X-RateLimit-Limit: 100
 X-RateLimit-Remaining: 95
@@ -736,7 +805,9 @@ X-RateLimit-Reset: 1640000000
 **Problem:** `GET /api/dashboard/stats` returns 500.
 
 **Causes and fixes:**
+
 1. **Missing route in `api.php`** - Ensure the dashboard routes are defined in the router:
+
    ```php
    elseif (strpos($endpoint, '/dashboard') === 0) {
        require_once __DIR__ . '/backend/app/Controllers/DashboardController.php';
@@ -748,6 +819,7 @@ X-RateLimit-Reset: 1640000000
    ```
 
 2. **Wrong Vite proxy target** - Ensure `frontend/vite.config.js` proxies to the correct backend:
+
    ```js
    proxy: {
      '/api': {
@@ -768,6 +840,7 @@ X-RateLimit-Reset: 1640000000
 **Cause:** The `updateLastLogin()` method was referencing a `last_login` column that doesn't exist in the `users` table schema.
 
 **Fix:** The method now updates the `last_activity` column:
+
 ```php
 private function updateLastLogin(int $userId): void
 {
@@ -775,3 +848,4 @@ private function updateLastLogin(int $userId): void
         'last_activity' => date('Y-m-d H:i:s'),
     ]);
 }
+```

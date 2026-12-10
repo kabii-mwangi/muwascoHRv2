@@ -4,7 +4,7 @@
 > hardening landed. Earlier phases: `DATABASE_ARCHITECTURE.md` (table usage
 > audit) and §2 below (indexing).
 >
-> **Engine:** MariaDB **10.4.32** (production *and* CI — aligned in Phase 1).
+> **Engine:** MariaDB **10.4.32** (production _and_ CI — aligned in Phase 1).
 
 ---
 
@@ -56,10 +56,10 @@ unrestorable, which is exactly the failure a checksum cannot see.
    `tests/Unit/Repositories` and `tests/Unit/Controllers` — none of which ever
    existed. PHPUnit aborts entirely when a declared directory is missing.
 2. `.gitignore:115` ignores `backend/phpunit.xml`, with the comment
-   *"phpunit.xml.dist is tracked"* — **but no `.dist` file was ever
+   _"phpunit.xml.dist is tracked"_ — **but no `.dist` file was ever
    committed**, so on CI the config lookup found nothing at all.
 3. The job counted `*Test.php` files with `find`, found zero, printed
-   *"PHPUnit skipped — no tests to run"* and **exited 0**.
+   _"PHPUnit skipped — no tests to run"_ and **exited 0**.
 
 Every "tests pass" claim in this project's history was therefore vacuous.
 
@@ -80,10 +80,10 @@ caller received **200 and no error**.
 **Fixed** via `App\Helpers\Json`, which separates the two cases that were
 conflated:
 
-| Case | Method | Behaviour |
-|---|---|---|
-| Our own TEXT columns | `decodeStored()` | Never throws. Logs, returns a safe default. One corrupt row cannot take down a profile page or an authorization check. |
-| Request bodies | `decodeRequest()` | Throws; the global handler answers **400 INVALID_JSON**. |
+| Case                 | Method            | Behaviour                                                                                                              |
+| -------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Our own TEXT columns | `decodeStored()`  | Never throws. Logs, returns a safe default. One corrupt row cannot take down a profile page or an authorization check. |
+| Request bodies       | `decodeRequest()` | Throws; the global handler answers **400 INVALID_JSON**.                                                               |
 
 Applied to delegation permissions (authorization-critical — a corrupt value
 must not silently become an empty scope), notification payloads, employee
@@ -99,16 +99,16 @@ decodeJsonField` falls back to the raw string; `SecurityMiddleware` and
 
 The new tests surfaced real data problems the earlier audit had not reached.
 
-| Table.column | Orphans | Detail | Action |
-|---|---|---|---|
-| `employee_leave_balances.employee_id` | 30 | Employees 441/500/503/505 gone; all FY 30 | **Not deleted** — leave balances affect entitlement history |
-| `notifications.user_id` | 32 | `user_id` 0 and 2 gone | **Not deleted** — inert; every read path filters `WHERE user_id = ?` |
+| Table.column                          | Orphans | Detail                                    | Action                                                               |
+| ------------------------------------- | ------- | ----------------------------------------- | -------------------------------------------------------------------- |
+| `employee_leave_balances.employee_id` | 30      | Employees 441/500/503/505 gone; all FY 30 | **Not deleted** — leave balances affect entitlement history          |
+| `notifications.user_id`               | 32      | `user_id` 0 and 2 gone                    | **Not deleted** — inert; every read path filters `WHERE user_id = ?` |
 
 Both are recorded as a **ratchet baseline** in `SchemaIntegrityTest`: the test
 passes at or below the baseline, so any **new** orphan fails immediately.
 
 > **A false positive worth recording.** `users.employee_id` joins to
-> `employees.employee_id` (a `varchar` staff code like `'MOW12'`), *not*
+> `employees.employee_id` (a `varchar` staff code like `'MOW12'`), _not_
 > `employees.id`. Joining on `employees.id` reports **193 phantom orphans**
 > that do not exist. This was hit during the audit; acting on it would have
 > destroyed valid data. The test now documents the correct key.
@@ -118,16 +118,16 @@ passes at or below the baseline, so any **new** orphan fails immediately.
 The pipeline had **30 consecutive failed runs** and had never executed a
 single migration or test. Eight independent defects, each masking the next:
 
-| # | Defect | Evidence |
-|---|---|---|
-| 1 | `phpunit.xml.dist` never committed | `.gitignore:115` said it was tracked; it was not |
-| 2 | Zero `*Test.php` files | Job printed "PHPUnit skipped" and exited **0** |
-| 3 | `phpoffice/phpword: "1.4"` exact pin | `composer validate --strict` treats the warning as fatal |
-| 4 | 31 files unformatted | Prettier had never passed; verified against `main`'s own copies |
-| 5 | **No MariaDB client on the runner** | `ubuntu-latest` ships no `mysql-client`/`mariadb-client`; `mariadb-admin` was "command not found" |
-| 6 | **Stray `xam` in `081_hr_policies.sql`** | Broke `hr_policy_bookmarks`; **no clean database could ever be built** |
-| 7 | DB credentials read from unset secrets | An empty secret is falsy, so `env()` fell back and `DB_PASSWORD` became `""` |
-| 8 | A test asserted a server-specific `sql_mode` | Passed on XAMPP, failed on `mariadb:10.4` |
+| #   | Defect                                       | Evidence                                                                                          |
+| --- | -------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 1   | `phpunit.xml.dist` never committed           | `.gitignore:115` said it was tracked; it was not                                                  |
+| 2   | Zero `*Test.php` files                       | Job printed "PHPUnit skipped" and exited **0**                                                    |
+| 3   | `phpoffice/phpword: "1.4"` exact pin         | `composer validate --strict` treats the warning as fatal                                          |
+| 4   | 31 files unformatted                         | Prettier had never passed; verified against `main`'s own copies                                   |
+| 5   | **No MariaDB client on the runner**          | `ubuntu-latest` ships no `mysql-client`/`mariadb-client`; `mariadb-admin` was "command not found" |
+| 6   | **Stray `xam` in `081_hr_policies.sql`**     | Broke `hr_policy_bookmarks`; **no clean database could ever be built**                            |
+| 7   | DB credentials read from unset secrets       | An empty secret is falsy, so `env()` fell back and `DB_PASSWORD` became `""`                      |
+| 8   | A test asserted a server-specific `sql_mode` | Passed on XAMPP, failed on `mariadb:10.4`                                                         |
 
 Defects 5-7 are why "Run Tests" never got past the setup steps. They were
 isolated using **step timing** — a step that starts and ends in the same
@@ -164,12 +164,12 @@ additive.** No column dropped, no row deleted, no data mutated.
 Every index below was justified by a measured `EXPLAIN` showing a **full
 table scan** (`type=ALL, key=NULL`) before the change.
 
-| Table | Query | Before | After | Index used |
-|---|---|---|---|---|
-| `users` | `WHERE email=?` | `ALL`, 194 rows | **`ref`, 1 row** | `idx_users_email` |
-| `employees` | `WHERE department_id=? AND employee_status=?` | `ALL`, 157 rows | **`ref`, 24 rows** | `idx_employees_status_dept` |
-| `employees` | `WHERE national_id=?` | `ALL`, 157 rows | **`ref`, 1 row**, `Using index` | `idx_employees_national_id` |
-| `employee_leave_balances` | `WHERE employee_id=? AND financial_year_id=? AND leave_type_id=?` | `ALL`, **2,692 rows** | **`ref`, 1559** | `idx_elb_emp_fy_type` / `idx_elb_fy` |
+| Table                     | Query                                                             | Before                | After                           | Index used                           |
+| ------------------------- | ----------------------------------------------------------------- | --------------------- | ------------------------------- | ------------------------------------ |
+| `users`                   | `WHERE email=?`                                                   | `ALL`, 194 rows       | **`ref`, 1 row**                | `idx_users_email`                    |
+| `employees`               | `WHERE department_id=? AND employee_status=?`                     | `ALL`, 157 rows       | **`ref`, 24 rows**              | `idx_employees_status_dept`          |
+| `employees`               | `WHERE national_id=?`                                             | `ALL`, 157 rows       | **`ref`, 1 row**, `Using index` | `idx_employees_national_id`          |
+| `employee_leave_balances` | `WHERE employee_id=? AND financial_year_id=? AND leave_type_id=?` | `ALL`, **2,692 rows** | **`ref`, 1559**                 | `idx_elb_emp_fy_type` / `idx_elb_fy` |
 
 The optimiser correctly selected `idx_employees_status_dept` for the combined
 org-scope predicate — confirming the composite column order (low-cardinality
@@ -177,31 +177,31 @@ org-scope predicate — confirming the composite column order (low-cardinality
 
 ### Indexes added
 
-| # | Index | Table | Justification |
-|---|---|---|---|
-| 1 | `idx_users_email` | `users` | Login path — hottest lookup, was unindexed |
-| 2 | `idx_users_login_identifier` | `users` | Staff-number login key (AuthService) |
-| 3 | `idx_users_active_role` | `users` | `DelegationService:2250`, `FinancialYearService:430`, `PolicyService:684` |
-| 4 | `idx_employees_department` | `employees` | `LeaveRepository:283`, `ReportsController:302` |
-| 5 | `idx_employees_section` | `employees` | `WorkplanService:252`, section-scoped views |
-| 6 | `idx_employees_subsection` | `employees` | Sectional workplan views |
-| 7 | `idx_employees_office` | `employees` | Office-scoped attendance/reporting |
-| 8 | `idx_employees_status_dept` | `employees` | `AppraisalWorkflowService:848,892` |
-| 9 | `idx_employees_email` | `employees` | HR directory search |
-| 10 | `idx_employees_national_id` | `employees` | `EmployeeRepository:460` duplicate guard |
-| 11 | `idx_elb_emp_fy_type` | `employee_leave_balances` | Leave balance screen + deduction path |
-| 12 | `idx_elb_fy` | `employee_leave_balances` | FY rollover / per-FY reporting |
+| #   | Index                        | Table                     | Justification                                                             |
+| --- | ---------------------------- | ------------------------- | ------------------------------------------------------------------------- |
+| 1   | `idx_users_email`            | `users`                   | Login path — hottest lookup, was unindexed                                |
+| 2   | `idx_users_login_identifier` | `users`                   | Staff-number login key (AuthService)                                      |
+| 3   | `idx_users_active_role`      | `users`                   | `DelegationService:2250`, `FinancialYearService:430`, `PolicyService:684` |
+| 4   | `idx_employees_department`   | `employees`               | `LeaveRepository:283`, `ReportsController:302`                            |
+| 5   | `idx_employees_section`      | `employees`               | `WorkplanService:252`, section-scoped views                               |
+| 6   | `idx_employees_subsection`   | `employees`               | Sectional workplan views                                                  |
+| 7   | `idx_employees_office`       | `employees`               | Office-scoped attendance/reporting                                        |
+| 8   | `idx_employees_status_dept`  | `employees`               | `AppraisalWorkflowService:848,892`                                        |
+| 9   | `idx_employees_email`        | `employees`               | HR directory search                                                       |
+| 10  | `idx_employees_national_id`  | `employees`               | `EmployeeRepository:460` duplicate guard                                  |
+| 11  | `idx_elb_emp_fy_type`        | `employee_leave_balances` | Leave balance screen + deduction path                                     |
+| 12  | `idx_elb_fy`                 | `employee_leave_balances` | FY rollover / per-FY reporting                                            |
 
 ---
 
 ## 3. Duplicate-data pre-flight (blocks any future UNIQUE)
 
-| Check | Result | UNIQUE viable? |
-|---|---|---|
-| `users.email` | ⚠️ **1 duplicate group — 3 rows share one address** | ❌ **NO** |
-| `users.login_identifier` | 0 duplicates | Yes, but rule unconfirmed |
-| `employees.national_id` | 0 duplicates | Yes, after type change |
-| `employee_leave_balances` (emp, type, FY) | 0 duplicates | Yes, needs sign-off |
+| Check                                     | Result                                              | UNIQUE viable?            |
+| ----------------------------------------- | --------------------------------------------------- | ------------------------- |
+| `users.email`                             | ⚠️ **1 duplicate group — 3 rows share one address** | ❌ **NO**                 |
+| `users.login_identifier`                  | 0 duplicates                                        | Yes, but rule unconfirmed |
+| `employees.national_id`                   | 0 duplicates                                        | Yes, after type change    |
+| `employee_leave_balances` (emp, type, FY) | 0 duplicates                                        | Yes, needs sign-off       |
 
 **No UNIQUE constraint was added.** The `users.email` duplicate must be
 reconciled first. This is why indexes 1 and 9 are deliberately non-unique.
@@ -246,7 +246,7 @@ Notable: `WorkplanController:935` decodes `workplan_objectives.dependencies`,
 
 ### 4.5 `users.session_token` — dead column, 166 non-null plaintext values
 
-The only reference in the entire backend is a *comment* (`UserService:28`);
+The only reference in the entire backend is a _comment_ (`UserService:28`);
 `db_sessions` is authoritative. Nulling or dropping it is a destructive data
 change belonging in its own migration with a backup.
 
@@ -290,17 +290,16 @@ error naming the actual cause.
 
 ## 6. Security posture
 
-| Item | Status |
-|---|---|
-| `serialize()` / `unserialize()` in codebase | ✅ **Zero occurrences** — no object-injection risk |
-| SQL injection | ✅ Prepared statements throughout |
-| IDOR on AI conversations | ✅ `findOwnedConversation()` filters `user_id` + UUID format |
-| Credentials in git | ✅ Secret scan passes (707 files) |
-| Engine parity (CI vs prod) | ✅ Both MariaDB 10.4 |
-| Pre-migration backup | ✅ CI dumps and aborts on empty |
-| DB user least privilege | ⚠️ **Still `root`** — see §4.2 |
-| `json_decode` error handling | ⚠️ 12 sites — see §4.4 |
-
+| Item                                        | Status                                                       |
+| ------------------------------------------- | ------------------------------------------------------------ |
+| `serialize()` / `unserialize()` in codebase | ✅ **Zero occurrences** — no object-injection risk           |
+| SQL injection                               | ✅ Prepared statements throughout                            |
+| IDOR on AI conversations                    | ✅ `findOwnedConversation()` filters `user_id` + UUID format |
+| Credentials in git                          | ✅ Secret scan passes (707 files)                            |
+| Engine parity (CI vs prod)                  | ✅ Both MariaDB 10.4                                         |
+| Pre-migration backup                        | ✅ CI dumps and aborts on empty                              |
+| DB user least privilege                     | ⚠️ **Still `root`** — see §4.2                               |
+| `json_decode` error handling                | ⚠️ 12 sites — see §4.4                                       |
 
 ## 7. Backup
 
@@ -351,8 +350,7 @@ to re-queue it.
 
 ---
 
-*Phase 2 complete: additive indexing landed and measured. Phase 3 complete:
+_Phase 2 complete: additive indexing landed and measured. Phase 3 complete:
 backup restore fixed and proven, CI now runs real tests and passes for the
 first time, malformed JSON can no longer silently discard HR data. Destructive
-work (§4.1–4.6) deliberately held pending the decisions above.*
-
+work (§4.1–4.6) deliberately held pending the decisions above._

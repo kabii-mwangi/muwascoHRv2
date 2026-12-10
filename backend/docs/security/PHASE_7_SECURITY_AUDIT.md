@@ -33,7 +33,7 @@ frontend suite.
 
 **Nothing in this phase changed legitimate HR workflows.** Leave state
 machine, roster rules, attendance clock rules, meeting visibility and report
-semantics are preserved; authorization was tightened *around* them.
+semantics are preserved; authorization was tightened _around_ them.
 
 ---
 
@@ -109,6 +109,7 @@ Severities: CRITICAL · HIGH · MEDIUM · LOW · INFORMATIONAL.
   format tests; full suite green.
 - **Regression test:** `RoutePermissionMapTest::testSensitiveRoutesDeclareAThrottle`
   and `testThrottleMetadataFormatIsValid`.
+
 ### F-05 · MEDIUM — Document streaming headers unsafe for hostile files
 
 - **Affected:** `viewProfileDocumentAction`, leave `viewDocumentAction`,
@@ -116,7 +117,7 @@ Severities: CRITICAL · HIGH · MEDIUM · LOW · INFORMATIONAL.
 - **Risk:** files were served inline based on stored/client-supplied names
   with no sandbox CSP; an allowlist regression would turn any stored file
   into an XSS vector; PII cached for an hour (`Cache-Control: private,
-  max-age=3600`).
+max-age=3600`).
 - **Evidence:** header inspection of the three streaming endpoints.
 - **Fix:** `SecurityMiddleware::applyStreamHeaders()` — CSP sandbox (no
   `allow-same-origin`), nosniff, `private, no-store`, inline only for
@@ -183,15 +184,15 @@ Severities: CRITICAL · HIGH · MEDIUM · LOW · INFORMATIONAL.
 
 ## 3. Verified non-findings (checked, no action needed)
 
-| Mandate item | Status | Evidence |
-|---|---|---|
-| SQL injection | Protected | prepared statements only; raw builders absent (regression-tested) |
-| Password storage | Strong | Argon2ID/bcrypt cost 12; plaintext never persisted or logged |
-| Token security | Signed | HS256 JWT; signature/exp/alg/issuer verified; httpOnly cookie storage |
-| `.env` tracking | Ignored | `git check-ignore .env` → ignored; only `.env.example`/`.env.production.example` tracked |
-| CORS wildcard | Absent | exact-origin allowlist, regression-tested |
-| XSS in API output | Protected | React escapes by default; API JSON is data, not markup; streaming sandbox added |
-| Audit tampering | Restricted | writes only via AuditService; reads permission-gated |
+| Mandate item      | Status     | Evidence                                                                                 |
+| ----------------- | ---------- | ---------------------------------------------------------------------------------------- |
+| SQL injection     | Protected  | prepared statements only; raw builders absent (regression-tested)                        |
+| Password storage  | Strong     | Argon2ID/bcrypt cost 12; plaintext never persisted or logged                             |
+| Token security    | Signed     | HS256 JWT; signature/exp/alg/issuer verified; httpOnly cookie storage                    |
+| `.env` tracking   | Ignored    | `git check-ignore .env` → ignored; only `.env.example`/`.env.production.example` tracked |
+| CORS wildcard     | Absent     | exact-origin allowlist, regression-tested                                                |
+| XSS in API output | Protected  | React escapes by default; API JSON is data, not markup; streaming sandbox added          |
+| Audit tampering   | Restricted | writes only via AuditService; reads permission-gated                                     |
 
 ---
 
@@ -209,6 +210,7 @@ Severities: CRITICAL · HIGH · MEDIUM · LOW · INFORMATIONAL.
 - Frontend debug logging removed.
 - 43 new regression tests across authentication, authorization, IDOR, SQLi
   surface, mass assignment, file security and policy configuration.
+
 ## 5. Remaining risks (accepted / deferred)
 
 1. **Git history secret rotation (operational).** The Phase 1 DB password and
@@ -217,8 +219,8 @@ Severities: CRITICAL · HIGH · MEDIUM · LOW · INFORMATIONAL.
    **Action required:** rotate the production DB account and any account still
    using a default admin password; approve history rewrite or amputation. Live
    `.env` uses different dev values and the JWT secret is a strong random, so
-   no *active* credential reuses the leaked values.
-   strong random, so no *active* credential reuses the leaked values.
+   no _active_ credential reuses the leaked values.
+   strong random, so no _active_ credential reuses the leaked values.
 2. **Legacy webroot documents.** Files under `backend/public/uploads/` are
    only reachable via authorized endpoints, but should be migrated to
    `STORAGE_PATH/uploads/documents` and the webroot tree deleted.
@@ -240,13 +242,13 @@ dependencies and post-deploy verification commands.
 
 ## 7. Security test results (Phase 7 close)
 
-| Suite | Result |
-|---|---|
-| Backend PHPUnit | 201 tests / 816 assertions / 0 failures (1 skipped) |
-| Frontend Vitest | 42 tests / 8 files / 0 failures |
-| `scripts/ci/secret_scan.php` | PASSED (519 files scanned, 0 secrets) |
-| `composer audit` | 0 advisories (6 abandoned transitive) |
-| `npm audit --omit=dev` | 2 moderate (no non-breaking fix) |
+| Suite                        | Result                                              |
+| ---------------------------- | --------------------------------------------------- |
+| Backend PHPUnit              | 201 tests / 816 assertions / 0 failures (1 skipped) |
+| Frontend Vitest              | 42 tests / 8 files / 0 failures                     |
+| `scripts/ci/secret_scan.php` | PASSED (519 files scanned, 0 secrets)               |
+| `composer audit`             | 0 advisories (6 abandoned transitive)               |
+| `npm audit --omit=dev`       | 2 moderate (no non-breaking fix)                    |
 
 New Phase 7 tests: 43 total →
 `CsrfOriginTest` (10), `StreamHeadersTest` (5), `MassAssignmentTest` (5),
@@ -256,36 +258,36 @@ incl. 2 new RoutePermissionMap governance tests).
 
 ## 8. Definition-of-done traceability
 
-| # | Phase 7 item | Status |
-|---|---|---|
-| 1 | Full repository security audit | ✅ (this report; per-area docs) |
-| 2 | Authentication hardened | ✅ verified/hardened (F-03, lifecycle) |
-| 3 | RBAC verified | ✅ (RoutePermissionMap + AuthorizationService tests) |
-| 4 | Policies implemented/verified | ✅ route-permission metadata + service scope checks |
-| 5 | IDOR/BOLA addressed | ✅ F-07 + IdorOwnershipEnforcementTest |
-| 6 | Mass assignment protected | ✅ F-07 + MassAssignmentTest |
-| 7 | Request validation reviewed | ✅ existing validators + schema-ENUM whitelists |
-| 8 | SQL injection risks eliminated | ✅ parameterized only + SqlInjectionSurfaceTest |
-| 9 | XSS risks addressed | ✅ React escapes; streaming sandbox CSP |
-| 10 | CSRF/CORS reviewed | ✅ F-03 + CORS regression test |
-| 11 | Rate limiting implemented | ✅ F-04 (27 routes + auth) |
-| 12 | File upload security | ✅ F-01/F-02 |
-| 13 | File download authorization | ✅ F-05 + authorized streaming only |
-| 14 | Sensitive HR data protected | ✅ F-07 (salary/tokens) + resource maps |
-| 15 | API responses hardened | ✅ envelope; debug off; redaction |
-| 16 | Production debug exposure eliminated | ✅ F-06 template |
-| 17 | Secrets scanned | ✅ CI gate + git-history review |
-| 18 | Credentials rotated where required | ⚠️ documented — production rotation action |
-| 19 | Audit logs protected | ✅ AuditService-only writes; redaction; gated reads |
-| 20 | Approval workflows secured | ✅ leave decision throttles + state machine (Phase 5) |
-| 21 | Attendance security verified | ✅ clock throttles; server-determined identity |
-| 22 | Leave security verified | ✅ cancel ownership, approvals, throttles |
-| 23 | Meeting security verified | ✅ invite/minutes scope (Phase 5) + visibility docs |
-| 24 | Report/export security verified | ✅ reports:export gate + export throttles |
-| 25 | React security reviewed | ✅ F-08; no token storage; UX-only UI hiding confirmed |
-| 26 | Database security reviewed | ✅ least-privilege guidance; FKs reviewed (Phase 4) |
-| 27 | Dependencies audited | ✅ F-09 |
-| 28 | Security tests created | ✅ 43 new tests |
-| 29 | Security regression tests created | ✅ per-finding suites |
-| 30 | Security documentation completed | ✅ backend/docs/security/* |
-| 31 | Phase 7 security report generated | ✅ this file |
+| #   | Phase 7 item                         | Status                                                 |
+| --- | ------------------------------------ | ------------------------------------------------------ |
+| 1   | Full repository security audit       | ✅ (this report; per-area docs)                        |
+| 2   | Authentication hardened              | ✅ verified/hardened (F-03, lifecycle)                 |
+| 3   | RBAC verified                        | ✅ (RoutePermissionMap + AuthorizationService tests)   |
+| 4   | Policies implemented/verified        | ✅ route-permission metadata + service scope checks    |
+| 5   | IDOR/BOLA addressed                  | ✅ F-07 + IdorOwnershipEnforcementTest                 |
+| 6   | Mass assignment protected            | ✅ F-07 + MassAssignmentTest                           |
+| 7   | Request validation reviewed          | ✅ existing validators + schema-ENUM whitelists        |
+| 8   | SQL injection risks eliminated       | ✅ parameterized only + SqlInjectionSurfaceTest        |
+| 9   | XSS risks addressed                  | ✅ React escapes; streaming sandbox CSP                |
+| 10  | CSRF/CORS reviewed                   | ✅ F-03 + CORS regression test                         |
+| 11  | Rate limiting implemented            | ✅ F-04 (27 routes + auth)                             |
+| 12  | File upload security                 | ✅ F-01/F-02                                           |
+| 13  | File download authorization          | ✅ F-05 + authorized streaming only                    |
+| 14  | Sensitive HR data protected          | ✅ F-07 (salary/tokens) + resource maps                |
+| 15  | API responses hardened               | ✅ envelope; debug off; redaction                      |
+| 16  | Production debug exposure eliminated | ✅ F-06 template                                       |
+| 17  | Secrets scanned                      | ✅ CI gate + git-history review                        |
+| 18  | Credentials rotated where required   | ⚠️ documented — production rotation action             |
+| 19  | Audit logs protected                 | ✅ AuditService-only writes; redaction; gated reads    |
+| 20  | Approval workflows secured           | ✅ leave decision throttles + state machine (Phase 5)  |
+| 21  | Attendance security verified         | ✅ clock throttles; server-determined identity         |
+| 22  | Leave security verified              | ✅ cancel ownership, approvals, throttles              |
+| 23  | Meeting security verified            | ✅ invite/minutes scope (Phase 5) + visibility docs    |
+| 24  | Report/export security verified      | ✅ reports:export gate + export throttles              |
+| 25  | React security reviewed              | ✅ F-08; no token storage; UX-only UI hiding confirmed |
+| 26  | Database security reviewed           | ✅ least-privilege guidance; FKs reviewed (Phase 4)    |
+| 27  | Dependencies audited                 | ✅ F-09                                                |
+| 28  | Security tests created               | ✅ 43 new tests                                        |
+| 29  | Security regression tests created    | ✅ per-finding suites                                  |
+| 30  | Security documentation completed     | ✅ backend/docs/security/*                             |
+| 31  | Phase 7 security report generated    | ✅ this file                                           |

@@ -38,6 +38,8 @@ interface Props {
   showIntegratedFlag: boolean;
   /** Legacy MD flow: goal perspective + organisational goal + quarters drive the form. */
   mdMode?: boolean;
+  /** Use the compact section-style fields when editing a department activity. */
+  departmentEditMode?: boolean;
   cycles: AppraisalCycle[];
   presetContractId?: number | null;
   departmentId?: number | null;
@@ -69,6 +71,7 @@ export default function WorkplanActivityFormModal({
   showSubsection,
   showIntegratedFlag,
   mdMode = false,
+  departmentEditMode = false,
   cycles = [],
   presetContractId,
   departmentId,
@@ -170,6 +173,17 @@ export default function WorkplanActivityFormModal({
       ? refs.contracts
       : refs.contracts.filter((c) => c.department_id === departmentId);
   const allCycles = liveCycles ?? cycles;
+  const isDepartmentEdit = departmentEditMode && mode === 'edit';
+  const departmentSourceId =
+    record?.parent_objective_id != null
+      ? String(record.parent_objective_id)
+      : record
+        ? String(record.id)
+        : '';
+  const departmentSourceName =
+    record?.parent_objective_id != null
+      ? record.parent_objective ?? `Source #${record.parent_objective_id}`
+      : record?.objective ?? '';
 
   const submit = async () => {
     // WHAT/WHEN only. KPI, measure and responsible employee now live on the
@@ -189,24 +203,26 @@ export default function WorkplanActivityFormModal({
     }
     setSaving(true);
     try {
-      const payload: Record<string, any> = {
-        objective: objective.trim(),
-        performance_contract_id: contractId ? Number(contractId) : null,
-        goal_id: goalId ? Number(goalId) : null,
-        strategic_target_id: targetId ? Number(targetId) : null,
-        planned_start_date: pStart || null,
-        planned_end_date: pEnd || null,
-        budget_amount: budget === '' ? 0 : Number(budget),
-        resource_notes: notes.trim() || null,
-        cycle_ids: cycleIds.join(','),
-      };
-      // Only send section/subsection when the form actually manages them for
-      // this view. In edit mode the API uses PUT (full replacement), so
-      // sending null here would wipe out the existing section/subsection
-      // assignment and make the activity disappear from the table.
-      if (showSection) payload.section_id = sectionId ? Number(sectionId) : null;
-      if (showSubsection) payload.subsection_id = subsectionId ? Number(subsectionId) : null;
-
+      const payload: Record<string, any> = isDepartmentEdit
+        ? {
+            objective: objective.trim(),
+            planned_end_date: pEnd || null,
+            section_id: sectionId ? Number(sectionId) : null,
+            cycle_ids: cycleIds.join(','),
+          }
+        : {
+            objective: objective.trim(),
+            performance_contract_id: contractId ? Number(contractId) : null,
+            goal_id: goalId ? Number(goalId) : null,
+            strategic_target_id: targetId ? Number(targetId) : null,
+            section_id: showSection && sectionId ? Number(sectionId) : null,
+            subsection_id: showSubsection && subsectionId ? Number(subsectionId) : null,
+            planned_start_date: pStart || null,
+            planned_end_date: pEnd || null,
+            budget_amount: budget === '' ? 0 : Number(budget),
+            resource_notes: notes.trim() || null,
+            cycle_ids: cycleIds.join(','),
+          };
       if (showIntegratedFlag) payload.is_integrated = integrated ? 1 : 0;
 
       // Preserve the parent linkage when editing a cascaded activity
@@ -241,261 +257,313 @@ export default function WorkplanActivityFormModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={mode === 'edit' ? 'Edit Activity' : 'New Workplan Activity'}
+      title={
+        isDepartmentEdit
+          ? 'Edit Department Workplan'
+          : mode === 'edit'
+            ? 'Edit Activity'
+            : 'New Workplan Activity'
+      }
       size="xl"
     >
       <div className="space-y-4">
-        <div>
-          <label className={labelCls}>Activity / Objective *</label>
-          <textarea
-            rows={2}
-            className={inputCls}
-            value={objective}
-            onChange={(e) => setObjective(e.target.value)}
-            placeholder={
-              mdMode
-                ? 'Optional — legacy MD goal assignments leave this blank'
-                : 'Describe the activity to be performed'
-            }
-          />
-        </div>
-
-        {mode === 'edit' && record?.parent_objective && (
+        {isDepartmentEdit && (
           <div>
-            <label className={labelCls}>Source (Parent) Activity</label>
-            <input className={inputCls} value={record.parent_objective} readOnly />
+            <label className={labelCls}>Source Activity (added by management) *</label>
+            <select className={inputCls} value={departmentSourceId} disabled>
+              <option value={departmentSourceId}>{departmentSourceName}</option>
+            </select>
+            <p className="text-xs text-gray-400 mt-1">
+              New activities below are created under this source and still roll their progress up
+              the cascade.
+            </p>
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div
+          className={
+            isDepartmentEdit
+              ? 'rounded-lg border border-gray-200 dark:border-slate-700 p-3 space-y-3 bg-gray-50/60 dark:bg-slate-900/40'
+              : 'space-y-4'
+          }
+        >
+          {isDepartmentEdit && (
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wide text-primary-600">
+                Activity #1
+              </span>
+            </div>
+          )}
           <div>
-            <label className={labelCls}>Target Date</label>
-            <input
-              type="date"
+            <label className={labelCls}>Activity / Objective *</label>
+            <textarea
+              rows={2}
               className={inputCls}
-              value={pEnd}
-              onChange={(e) => setPEnd(e.target.value)}
+              value={objective}
+              onChange={(e) => setObjective(e.target.value)}
+              placeholder={
+                mdMode
+                  ? 'Optional — legacy MD goal assignments leave this blank'
+                  : 'Describe the activity to be performed'
+              }
             />
           </div>
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div className="md:col-span-2">
-            <label className={labelCls}>
-              Source Performance Contract {allowContractless ? '(optional)' : '*'}
-            </label>
-            {mode === 'edit' && record ? (
-              <input
-                className={inputCls}
-                value={
-                  visibleContracts.find((c) => Number(c.id) === Number(contractId))?.name ??
-                  record?.contract_name ??
-                  '—'
-                }
-                readOnly
-              />
-            ) : (
-              <select
-                className={inputCls}
-                value={contractId}
-                onChange={(e) => {
-                  setContractId(e.target.value);
-                  const c = visibleContracts.find((x) => String(x.id) === e.target.value);
-                  setGoalId(c?.goal_id ? String(c.goal_id) : '');
-                  setTargetId(c?.target_id ? String(c.target_id) : '');
-                }}
-              >
-                {allowContractless && (
-                  <option value="">— Organisation-level (no contract) —</option>
-                )}
-                {visibleContracts.map((c) => (
-                  <option key={c.id} value={String(c.id)}>
-                    {c.name}
-                    {c.department_name ? ` — ${c.department_name}` : ''}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-          <div>
-            <label className={labelCls}>Start Date</label>
-            <input
-              type="date"
-              className={inputCls}
-              value={pStart}
-              onChange={(e) => setPStart(e.target.value)}
-            />
-          </div>
-        </div>
-
-        {/* Goal perspective + strategic target are inherited from the selected
-            performance contract, so they are not user-editable fields on
-            departmental workplans. Only show the pickers where there is no
-            contract to inherit from (MD / organisation-level activities). */}
-        {(mdMode || (allowContractless && !contractId)) && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div>
-              <label className={labelCls}>Strategic Goal</label>
-              {mode === 'edit' && record ? (
-                <input
-                  className={inputCls}
-                  value={refs.goals.find((g) => g.id === Number(goalId))?.name || '—'}
-                  readOnly
-                />
-              ) : (
-                <select
-                  className={inputCls}
-                  value={goalId}
-                  onChange={(e) => {
-                    setGoalId(e.target.value);
-                    setTargetId('');
-                  }}
-                >
-                  <option value="">— Select goal perspective —</option>
-                  {refs.goals.map((g) => (
-                    <option key={g.id} value={String(g.id)}>
-                      {g.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-            <div>
-              <label className={labelCls}>Strategic Target</label>
-              {mode === 'edit' && record ? (
-                <input
-                  className={inputCls}
-                  value={refs.targets.find((t) => t.id === Number(targetId))?.name || '—'}
-                  readOnly
-                />
-              ) : (
-                <select
-                  className={inputCls}
-                  value={targetId}
-                  onChange={(e) => setTargetId(e.target.value)}
-                >
-                  <option value="">— Select target —</option>
-                  {refs.targets
-                    .filter((t) => !goalId || !t.goal_id || String(t.goal_id) === goalId)
-                    .map((t) => (
-                      <option key={t.id} value={String(t.id)}>
-                        {t.name}
-                      </option>
-                    ))}
-                </select>
-              )}
-            </div>
-          </div>
-        )}
-
-        {(showSection || showSubsection) && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {showSection && (
-              <div>
-                <label className={labelCls}>Responsible Section</label>
+            <div>
+              <label className={labelCls}>
+                {isDepartmentEdit ? 'Target Date (Timeline)' : 'Target Date'}
+              </label>
+              <input
+                type="date"
+                className={inputCls}
+                value={pEnd}
+                onChange={(e) => setPEnd(e.target.value)}
+              />
+            </div>
+            {isDepartmentEdit && showSection && (
+              <div className="md:col-span-2">
+                <label className={labelCls}>Assign to Section (optional)</label>
                 <select
                   className={inputCls}
                   value={sectionId}
-                  onChange={(e) => {
-                    setSectionId(e.target.value);
-                    setSubsectionId('');
-                  }}
+                  onChange={(e) => setSectionId(e.target.value)}
                 >
-                  <option value="">— Whole department —</option>
-                  {sections.map((s) => (
-                    <option key={s.id} value={String(s.id)}>
-                      {s.name}
+                  <option value="">— Keep at department level —</option>
+                  {sections.map((section) => (
+                    <option key={section.id} value={String(section.id)}>
+                      {section.name}
                     </option>
                   ))}
                 </select>
               </div>
             )}
-            {showSubsection && (
+          </div>
+
+          {!isDepartmentEdit && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div>
-                <label className={labelCls}>Responsible Subsection</label>
-                <select
-                  className={inputCls}
-                  value={subsectionId}
-                  onChange={(e) => setSubsectionId(e.target.value)}
-                >
-                  <option value="">— None —</option>
-                  {subsections
-                    .filter(
-                      (ss) => !sectionId || !ss.section_id || String(ss.section_id) === sectionId,
-                    )
-                    .map((ss) => (
-                      <option key={ss.id} value={String(ss.id)}>
-                        {ss.name}
+                <label className={labelCls}>
+                  Source Performance Contract {allowContractless ? '(optional)' : '*'}
+                </label>
+                {mode === 'edit' && record ? (
+                  <input
+                    className={inputCls}
+                    value={
+                      visibleContracts.find((c) => Number(c.id) === Number(contractId))?.name || '—'
+                    }
+                    readOnly
+                  />
+                ) : (
+                  <select
+                    className={inputCls}
+                    value={contractId}
+                    onChange={(e) => {
+                      setContractId(e.target.value);
+                      const c = visibleContracts.find((x) => String(x.id) === e.target.value);
+                      setGoalId(c?.goal_id ? String(c.goal_id) : '');
+                      setTargetId(c?.target_id ? String(c.target_id) : '');
+                    }}
+                  >
+                    {allowContractless && (
+                      <option value="">— Organisation-level (no contract) —</option>
+                    )}
+                    {visibleContracts.map((c) => (
+                      <option key={c.id} value={String(c.id)}>
+                        {c.name}
+                        {c.department_name ? ` — ${c.department_name}` : ''}
                       </option>
                     ))}
-                </select>
+                  </select>
+                )}
               </div>
-            )}
-          </div>
-        )}
+              <div>
+                <label className={labelCls}>Start Date</label>
+                <input
+                  type="date"
+                  className={inputCls}
+                  value={pStart}
+                  onChange={(e) => setPStart(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div>
-            <label className={labelCls}>Budget (KES)</label>
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              className={inputCls}
-              value={budget}
-              onChange={(e) => setBudget(e.target.value)}
-            />
-          </div>
-          <div className="md:col-span-2">
-            <label className={labelCls}>Appraisal Cycle(s) *</label>
-            <div className="flex flex-wrap gap-x-4 gap-y-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 min-h-[42px] items-center">
-              {allCycles.length === 0 ? (
-                <span className="text-sm text-gray-400">
-                  No appraisal cycles yet — HR Admin must create quarterly cycles first.
-                </span>
-              ) : (
-                allCycles.map((c) => (
-                  <label
-                    key={c.id}
-                    className="inline-flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-200"
+          {/* Goal perspective + strategic target are inherited from the selected
+            performance contract, so they are not user-editable fields on
+            departmental workplans. Only show the pickers where there is no
+            contract to inherit from (MD / organisation-level activities). */}
+          {(mdMode || (allowContractless && !contractId)) && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Strategic Goal</label>
+                {mode === 'edit' && record ? (
+                  <input
+                    className={inputCls}
+                    value={refs.goals.find((g) => g.id === Number(goalId))?.name || '—'}
+                    readOnly
+                  />
+                ) : (
+                  <select
+                    className={inputCls}
+                    value={goalId}
+                    onChange={(e) => {
+                      setGoalId(e.target.value);
+                      setTargetId('');
+                    }}
                   >
-                    <input
-                      type="checkbox"
-                      checked={cycleIds.includes(c.id)}
-                      onChange={(e) =>
-                        setCycleIds((prev) =>
-                          e.target.checked ? [...prev, c.id] : prev.filter((n) => n !== c.id),
-                        )
-                      }
-                    />
-                    {cycleLabel(c)}
-                  </label>
-                ))
+                    <option value="">— Select goal perspective —</option>
+                    {refs.goals.map((g) => (
+                      <option key={g.id} value={String(g.id)}>
+                        {g.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+              <div>
+                <label className={labelCls}>Strategic Target</label>
+                {mode === 'edit' && record ? (
+                  <input
+                    className={inputCls}
+                    value={refs.targets.find((t) => t.id === Number(targetId))?.name || '—'}
+                    readOnly
+                  />
+                ) : (
+                  <select
+                    className={inputCls}
+                    value={targetId}
+                    onChange={(e) => setTargetId(e.target.value)}
+                  >
+                    <option value="">— Select target —</option>
+                    {refs.targets
+                      .filter((t) => !goalId || !t.goal_id || String(t.goal_id) === goalId)
+                      .map((t) => (
+                        <option key={t.id} value={String(t.id)}>
+                          {t.name}
+                        </option>
+                      ))}
+                  </select>
+                )}
+              </div>
+            </div>
+          )}
+
+          {!isDepartmentEdit && (showSection || showSubsection) && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {showSection && (
+                <div>
+                  <label className={labelCls}>Responsible Section</label>
+                  <select
+                    className={inputCls}
+                    value={sectionId}
+                    onChange={(e) => {
+                      setSectionId(e.target.value);
+                      setSubsectionId('');
+                    }}
+                  >
+                    <option value="">— Whole department —</option>
+                    {sections.map((s) => (
+                      <option key={s.id} value={String(s.id)}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {showSubsection && (
+                <div>
+                  <label className={labelCls}>Responsible Subsection</label>
+                  <select
+                    className={inputCls}
+                    value={subsectionId}
+                    onChange={(e) => setSubsectionId(e.target.value)}
+                  >
+                    <option value="">— None —</option>
+                    {subsections
+                      .filter(
+                        (ss) => !sectionId || !ss.section_id || String(ss.section_id) === sectionId,
+                      )
+                      .map((ss) => (
+                        <option key={ss.id} value={String(ss.id)}>
+                          {ss.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
               )}
             </div>
-          </div>
-          {showIntegratedFlag && (
-            <label className="flex items-end gap-2 pb-2 text-sm text-gray-700 dark:text-gray-200">
-              <input
-                type="checkbox"
-                checked={integrated}
-                onChange={(e) => setIntegrated(e.target.checked)}
-              />
-              Show in organisation integrated view
-            </label>
           )}
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {!isDepartmentEdit && (
+              <div>
+                <label className={labelCls}>Budget (KES)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  className={inputCls}
+                  value={budget}
+                  onChange={(e) => setBudget(e.target.value)}
+                />
+              </div>
+            )}
+            <div className={isDepartmentEdit ? 'md:col-span-3' : 'md:col-span-2'}>
+              <label className={labelCls}>
+                {isDepartmentEdit ? 'Appraisal Cycle(s) / Quarters *' : 'Appraisal Cycle(s) *'}
+              </label>
+              <div className="flex flex-wrap gap-x-4 gap-y-2 rounded-md border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 min-h-[42px] items-center">
+                {allCycles.length === 0 ? (
+                  <span className="text-sm text-gray-400">
+                    No appraisal cycles yet — HR Admin must create quarterly cycles first.
+                  </span>
+                ) : (
+                  allCycles.map((c) => (
+                    <label
+                      key={c.id}
+                      className="inline-flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-200"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={cycleIds.includes(c.id)}
+                        onChange={(e) =>
+                          setCycleIds((prev) =>
+                            e.target.checked ? [...prev, c.id] : prev.filter((n) => n !== c.id),
+                          )
+                        }
+                      />
+                      {cycleLabel(c)}
+                    </label>
+                  ))
+                )}
+              </div>
+            </div>
+            {!isDepartmentEdit && showIntegratedFlag && (
+              <label className="flex items-end gap-2 pb-2 text-sm text-gray-700 dark:text-gray-200">
+                <input
+                  type="checkbox"
+                  checked={integrated}
+                  onChange={(e) => setIntegrated(e.target.checked)}
+                />
+                Show in organisation integrated view
+              </label>
+            )}
+          </div>
         </div>
 
-        <div>
-          <label className={labelCls}>Resource Notes</label>
-          <textarea
-            rows={2}
-            className={inputCls}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Funding, dependencies, remarks…"
-          />
-        </div>
+        {!isDepartmentEdit && (
+          <div>
+            <label className={labelCls}>Resource Notes</label>
+            <textarea
+              rows={2}
+              className={inputCls}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Funding, dependencies, remarks…"
+            />
+          </div>
+        )}
 
         <div className="flex justify-end gap-2 pt-2 border-t dark:border-slate-700">
           <Button variant="outline" onClick={onClose}>

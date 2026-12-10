@@ -207,9 +207,7 @@ const LeaveAllocationCard = ({ financialYears, preselectedEmployeeId, canAllocat
             <Combobox
               value={formData.employee_id}
               onChange={(id) => {
-                const employee = id
-                  ? employees.find((emp) => String(emp.id) === id) || null
-                  : null;
+                const employee = id ? employees.find((emp) => String(emp.id) === id) || null : null;
                 setFormData((prev) => ({ ...prev, employee_id: id }));
                 setSelectedEmployee(employee);
               }}
@@ -254,8 +252,8 @@ const LeaveAllocationCard = ({ financialYears, preselectedEmployeeId, canAllocat
           )}
           {terminalLeaveType && (
             <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
-              Terminal Leave provides 30 calendar days and is available only to employees older
-              than 55. Weekends and public holidays count toward these days.
+              Terminal Leave provides 30 calendar days and is available only to employees older than
+              55. Weekends and public holidays count toward these days.
             </p>
           )}
           <div className="border border-gray-300 dark:border-slate-600 rounded-md p-4">

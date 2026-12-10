@@ -41,6 +41,7 @@ Leave applications with document attachments, delegate selection, financial-year
 
 - Leave balances are scoped to financial years (`admin/financial-years*` endpoints, `FinancialYearService`); year rollover and allocations are admin operations.
 - Public holidays come from the Holidays module (`HolidayController`, migration 010) and are excluded from working-day calculations and roster views.
+- Terminal Leave is allocated as 30 days only to employees older than 55. Its leave-type configuration counts calendar days, including weekends and public holidays.
 
 ## Related historical notes
 

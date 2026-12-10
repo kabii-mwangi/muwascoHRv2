@@ -215,6 +215,9 @@ class FinancialYearController extends BaseController
             $data = array_map(static fn (array $emp): array => [
                 'id' => $emp['id'],
                 'full_name' => trim(($emp['first_name'] ?? '') . ' ' . ($emp['last_name'] ?? '') . (!empty($emp['surname']) ? ' ' . $emp['surname'] : '')),
+                'terminal_leave_eligible' => FinancialYearService::isEligibleForTerminalLeave(
+                    $emp['date_of_birth'] ?? null
+                ),
                 // Exposed so the Leave Allocation UI can detect C-suite
                 // employees ('csuite') and pre-select all leave types — they
                 // accrue leave at the permanent rate despite being renewable

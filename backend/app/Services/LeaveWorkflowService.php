@@ -35,7 +35,7 @@ class LeaveWorkflowService
         $managers = $this->getManagers($targetEmployeeId);
 
         if ($targetEmployee['user_role'] === 'managing_director' && $isSelfApplication) {
-            return 'pending_bod_chair';
+            return 'pending_hr_manager';
         }
         if ($targetEmployee['user_role'] === 'dept_head' && $isSelfApplication) {
             return 'pending_managing_director';
@@ -66,7 +66,7 @@ class LeaveWorkflowService
             return 'pending_managing_director';
         }
         if ($targetEmployee['user_role'] === 'managing_director' && !$isSelfApplication) {
-            return 'pending_bod_chair';
+            return 'pending_hr_manager';
         }
 
         if ($managers['subsection_id'] && $managers['subsection_head_emp_id']) {
@@ -112,6 +112,7 @@ class LeaveWorkflowService
                 $approverUserIds = $this->getUserIdsByRole('bod_chair');
                 break;
             case 'pending_hr':
+            case 'pending_hr_manager':
                 $approverUserIds = $this->getUserIdsByRole('hr_manager');
                 break;
         }

@@ -439,6 +439,7 @@ $router->add('GET', '/leave/types', LeaveController::class, 'types', 'leave:view
 $router->add('GET', '/leave/eligible-employees', LeaveController::class, 'eligibleEmployees', 'leave:apply');
 $router->add('GET', '/leave/eligible-delegates', LeaveController::class, 'eligibleDelegates', 'leave:apply');
 $router->add('GET', '/leave/manage', LeaveController::class, 'manage', 'leave:manage');
+$router->add('PUT', '/leave/{id}/edit', LeaveController::class, 'edit', 'leave:manage');
 $router->add('GET', '/leave/delegates', LeaveController::class, 'delegates', 'leave:apply');
 $router->add('POST', '/leave/calculate', LeaveController::class, 'calculate', 'leave:view');
 $router->add('GET', '/leave/{id}/documents', LeaveController::class, 'listDocuments');

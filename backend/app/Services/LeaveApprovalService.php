@@ -125,6 +125,13 @@ class LeaveApprovalService
         ];
     }
 
+    /** True only when users.role grants HR/Admin leave editing. */
+    public function canEditApplications(int $userId): bool
+    {
+        $user = $this->getUserById($userId);
+        return in_array((string) ($user['role'] ?? ''), ['hr_manager', 'super_admin'], true);
+    }
+
     /**
      * Approve a leave application (advance it one step in the workflow).
      */
@@ -232,6 +239,146 @@ class LeaveApprovalService
                 'error' => $e->getMessage(),
             ]);
             return ['success' => false, 'message' => 'Unable to process the approval. Please try again.'];
+        }
+    }
+
+    /**
+     * Edit the dates and leave type of a pending application. Only HR and
+     * super-admin may do this; pending applications have not moved balances.
+     */
+    public function editPendingApplication(int $userId, int $applicationId, array $changes): array
+    {
+        if (!$this->canEditApplications($userId)) {
+            return ['success' => false, 'message' => 'Only HR Manager or Admin can edit leave applications.'];
+        }
+
+        $startDate = trim((string) ($changes['start_date'] ?? ''));
+        $endDate = trim((string) ($changes['end_date'] ?? ''));
+        $leaveTypeId = (int) ($changes['leave_type_id'] ?? 0);
+        $validDate = static function (string $date): bool {
+            $parsed = \DateTime::createFromFormat('!Y-m-d', $date);
+            return $parsed !== false && $parsed->format('Y-m-d') === $date;
+        };
+        if (!$validDate($startDate) || !$validDate($endDate) || $startDate > $endDate || $leaveTypeId <= 0) {
+            return ['success' => false, 'message' => 'Choose a valid leave type and date range.'];
+        }
+
+        $this->db->begin_transaction();
+        try {
+            $stmt = $this->db->prepare('SELECT * FROM leave_applications WHERE id = ? FOR UPDATE');
+            $stmt->bind_param('i', $applicationId);
+            $stmt->execute();
+            $app = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            if (!$app) {
+                $this->db->rollback();
+                return ['success' => false, 'message' => 'Application not found.'];
+            }
+            if (!LeaveWorkflowRules::isPending((string) $app['status'])) {
+                $this->db->rollback();
+                return ['success' => false, 'message' => 'Only pending leave applications can be edited.'];
+            }
+
+            // Serialise edits with other leave submissions for this employee.
+            $employeeId = (int) $app['employee_id'];
+            $lock = $this->db->prepare('SELECT id FROM employees WHERE id = ? FOR UPDATE');
+            $lock->bind_param('i', $employeeId);
+            $lock->execute();
+            $lock->close();
+
+            $stmt = $this->db->prepare('SELECT * FROM leave_types WHERE id = ? AND is_active = 1');
+            $stmt->bind_param('i', $leaveTypeId);
+            $stmt->execute();
+            $leaveType = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            if (!$leaveType) {
+                $this->db->rollback();
+                return ['success' => false, 'message' => 'The selected leave type is unavailable.'];
+            }
+
+            // HR edits may backdate any leave type. The Claim a Day policy
+            // still forbids future dates because it credits leave already earned.
+            if ($leaveTypeId === LeaveTypePolicy::TYPE_CLAIM_A_DAY && $endDate > date('Y-m-d')) {
+                $this->db->rollback();
+                return ['success' => false, 'message' => 'Claim a Day must use a past or current date.'];
+            }
+            if ($leaveTypeId === LeaveTypePolicy::TYPE_ANNUAL && empty($app['delegate_emp_id'])) {
+                $this->db->rollback();
+                return ['success' => false, 'message' => 'This application has no delegate. Assign a delegate before changing it to Annual Leave.'];
+            }
+            if (LeaveTypePolicy::requiresDocument($leaveTypeId)) {
+                $requiredDocument = LeaveTypePolicy::documentType($leaveTypeId);
+                $stmt = $this->db->prepare('SELECT id FROM leave_application_documents WHERE leave_application_id = ? AND document_type = ? LIMIT 1');
+                $stmt->bind_param('is', $applicationId, $requiredDocument);
+                $stmt->execute();
+                $hasDocument = (bool) $stmt->get_result()->fetch_assoc();
+                $stmt->close();
+                if (!$hasDocument) {
+                    $this->db->rollback();
+                    return ['success' => false, 'message' => LeaveTypePolicy::documentMessage($leaveTypeId) . ' Upload the required document before changing the leave type.'];
+                }
+            }
+
+            $statuses = array_merge(LeaveWorkflowRules::PENDING_STATUSES, [LeaveWorkflowRules::STATUS_APPROVED]);
+            $statusSql = implode(',', array_map(fn (string $status): string => "'" . $this->db->real_escape_string($status) . "'", $statuses));
+            $stmt = $this->db->prepare("SELECT id FROM leave_applications WHERE employee_id = ? AND id <> ? AND start_date <= ? AND end_date >= ? AND status IN ({$statusSql}) LIMIT 1");
+            $stmt->bind_param('iiss', $employeeId, $applicationId, $endDate, $startDate);
+            $stmt->execute();
+            $overlap = (bool) $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            if ($overlap) {
+                $this->db->rollback();
+                return ['success' => false, 'message' => 'These dates overlap another pending or approved leave application.'];
+            }
+
+            // This is the same authoritative calculator used at submission:
+            // inclusive calendar dates, excluding weekends and holidays as
+            // configured for this leave type. No browser-side day arithmetic.
+            $days = $this->calculationService->calculateEligibleDays($startDate, $endDate, $leaveType);
+            if ($days <= 0) {
+                $this->db->rollback();
+                return ['success' => false, 'message' => 'No eligible leave days fall in this date range.'];
+            }
+            if ($leaveTypeId === LeaveTypePolicy::TYPE_ANNUAL && $days < 15) {
+                $this->db->rollback();
+                return ['success' => false, 'message' => "Annual leave requires at least 15 eligible days ({$days} selected)."];
+            }
+            $plan = $this->calculationService->calculateDeductionFromBalances($employeeId, $leaveTypeId, $days);
+            if (empty($plan['is_valid'])) {
+                $this->db->rollback();
+                return ['success' => false, 'message' => implode(' ', $plan['warnings'] ?? ['Unable to calculate the leave balance deduction.'])];
+            }
+            $details = json_encode([
+                'primary_leave_type' => $leaveTypeId,
+                'primary_days' => $plan['primary_deduction'] ?? 0,
+                'annual_days' => $plan['annual_deduction'] ?? 0,
+                'unpaid_days' => $plan['unpaid_days'] ?? 0,
+                'warnings' => implode('; ', $plan['warnings'] ?? []),
+            ], JSON_UNESCAPED_UNICODE);
+            $primaryDays = (int) ($plan['primary_deduction'] ?? 0);
+            $annualDays = (int) ($plan['annual_deduction'] ?? 0);
+            $unpaidDays = (int) ($plan['unpaid_days'] ?? 0);
+            $oldSummary = sprintf('%s to %s, type %d, %d days', $app['start_date'], $app['end_date'], (int) $app['leave_type_id'], (int) $app['days_requested']);
+            $newSummary = sprintf('%s to %s, type %d, %d days', $startDate, $endDate, $leaveTypeId, $days);
+
+            $stmt = $this->db->prepare('UPDATE leave_applications SET start_date = ?, end_date = ?, leave_type_id = ?, days_requested = ?, primary_days = ?, annual_days = ?, unpaid_days = ?, days_deducted = ?, days_from_annual = ?, deduction_details = ?, updated_at = NOW() WHERE id = ? AND status IN (' . $statusSql . ')');
+            $stmt->bind_param('ssiiiiiiisi', $startDate, $endDate, $leaveTypeId, $days, $primaryDays, $annualDays, $unpaidDays, $primaryDays, $annualDays, $details, $applicationId);
+            $stmt->execute();
+            $stmt->close();
+
+            $action = 'edited';
+            $comment = "Leave application edited by HR/Admin: {$oldSummary} → {$newSummary}";
+            $stmt = $this->db->prepare('INSERT INTO leave_history (leave_application_id, action, performed_by, comments, performed_at) VALUES (?, ?, ?, ?, NOW())');
+            $stmt->bind_param('isis', $applicationId, $action, $userId, $comment);
+            $stmt->execute();
+            $stmt->close();
+
+            $this->db->commit();
+            return ['success' => true, 'message' => 'Leave application updated.', 'eligible_days' => $days, 'days_requested' => $days, 'leave_type_id' => $leaveTypeId, 'start_date' => $startDate, 'end_date' => $endDate];
+        } catch (\Throwable $e) {
+            $this->db->rollback();
+            \logger()->error('Leave application edit failed', ['application_id' => $applicationId, 'actor_user_id' => $userId, 'error' => $e->getMessage()]);
+            return ['success' => false, 'message' => 'Unable to update the leave application. Please try again.'];
         }
     }
 
@@ -881,6 +1028,8 @@ class LeaveApprovalService
         // Managing Director: escalate to Board Chairman
         if ($applicantRole === 'managing_director') {
             switch ($currentStatus) {
+                case 'pending_hr_manager':
+                    return 'approved';
                 case 'pending_bod_chair':
                     return 'approved';
                 default:

@@ -7,11 +7,7 @@ import {
   allocateLeaveToEmployee,
 } from '../../api/services/financialYearService';
 
-const LeaveAllocationCard = ({
-  financialYears,
-  preselectedEmployeeId,
-  canAllocate = false,
-}) => {
+const LeaveAllocationCard = ({ financialYears, preselectedEmployeeId, canAllocate = false }) => {
   const [leaveTypes, setLeaveTypes] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [selectedEmployee, setSelectedEmployee] = useState(null);
@@ -33,8 +29,7 @@ const LeaveAllocationCard = ({
     () => selectedEmployee?.employment_type === 'csuite',
     [selectedEmployee?.employment_type],
   );
-  const isSelectedEmployeeTerminalEligible =
-    selectedEmployee?.terminal_leave_eligible === true;
+  const isSelectedEmployeeTerminalEligible = selectedEmployee?.terminal_leave_eligible === true;
   const terminalLeaveType = useMemo(
     () => leaveTypes.find((lt) => lt.name?.trim().toLowerCase() === 'terminal leave'),
     [leaveTypes],
@@ -212,9 +207,7 @@ const LeaveAllocationCard = ({
             <Combobox
               value={formData.employee_id}
               onChange={(id) => {
-                const employee = id
-                  ? employees.find((emp) => String(emp.id) === id) || null
-                  : null;
+                const employee = id ? employees.find((emp) => String(emp.id) === id) || null : null;
                 setFormData((prev) => ({ ...prev, employee_id: id }));
                 setSelectedEmployee(employee);
               }}
@@ -230,9 +223,7 @@ const LeaveAllocationCard = ({
             </label>
             <select
               value={formData.financial_year_id}
-              onChange={(e) =>
-                setFormData({ ...formData, financial_year_id: e.target.value })
-              }
+              onChange={(e) => setFormData({ ...formData, financial_year_id: e.target.value })}
               className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-gray-900 dark:text-gray-100 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
               required
             >

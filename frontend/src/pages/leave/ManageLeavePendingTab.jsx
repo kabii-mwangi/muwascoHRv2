@@ -3,7 +3,7 @@ import api from '../../utils/api';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import { Can } from '../../components/ui/PermissionGate';
-import { CheckCircle, XCircle, FileX, Inbox, FileText } from 'lucide-react';
+import { CheckCircle, XCircle, FileX, Inbox, FileText, Pencil } from 'lucide-react';
 import {
   badgeClass,
   formatDate,
@@ -23,6 +23,10 @@ const PendingTab = () => {
   const [count, setCount] = useState(0);
   const [modal, setModal] = useState({ open: false, action: null, row: null, reason: '' });
   const [banner, setBanner] = useState({ kind: '', message: '' });
+  const [editModal, setEditModal] = useState(null);
+  const [editTypes, setEditTypes] = useState([]);
+  const [editLoading, setEditLoading] = useState(false);
+  const [canEditLeave, setCanEditLeave] = useState(false);
 
   useEffect(() => {
     fetchRows();
@@ -38,6 +42,7 @@ const PendingTab = () => {
       const data = response.data?.data || {};
       setRows(data.pending || []);
       setCount(data.counts?.pending ?? 0);
+      setCanEditLeave(data.can_edit === true);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load pending leaves.');
     } finally {
@@ -48,6 +53,51 @@ const PendingTab = () => {
   const openModal = (action, row) => {
     setModal({ open: true, action, row, reason: '' });
     setBanner({ kind: '', message: '' });
+  };
+
+  const openEdit = async (row) => {
+    setBanner({ kind: '', message: '' });
+    setEditLoading(true);
+    try {
+      const response = await api.get('/leave/types', { params: { employee_id: row.employee_id } });
+      const types = response.data?.data || [];
+      setEditTypes(types);
+      setEditModal({
+        row,
+        start_date: String(row.start_date || '').slice(0, 10),
+        end_date: String(row.end_date || '').slice(0, 10),
+        leave_type_id: String(row.leave_type_id || ''),
+      });
+    } catch (err) {
+      setBanner({ kind: 'error', message: err.response?.data?.message || 'Could not load leave types.' });
+    } finally {
+      setEditLoading(false);
+    }
+  };
+
+  const submitEdit = async () => {
+    if (!editModal) return;
+    setEditLoading(true);
+    try {
+      const response = await api.put(`/leave/${editModal.row.id}/edit`, {
+        start_date: editModal.start_date,
+        end_date: editModal.end_date,
+        leave_type_id: Number(editModal.leave_type_id),
+      });
+      const result = response.data?.data || {};
+      setEditModal(null);
+      setBanner({
+        kind: 'success',
+        message: `${result.message || 'Leave application updated.'} Recalculated leave days: ${result.eligible_days ?? result.days_requested}.`,
+      });
+      setOffset(0);
+      await fetchRows();
+      if (typeof refreshCounts === 'function') refreshCounts();
+    } catch (err) {
+      setBanner({ kind: 'error', message: err.response?.data?.message || 'Failed to update leave application.' });
+    } finally {
+      setEditLoading(false);
+    }
   };
 
   const closeModal = () => {
@@ -232,6 +282,11 @@ const PendingTab = () => {
                   <FileText className="h-3 w-3 mr-1" /> Docs
                 </Button>
               )}
+              {canEditLeave && (
+                <Button size="sm" variant="outline" onClick={() => openEdit(row)}>
+                  <Pencil className="h-3 w-3 mr-1" /> Edit
+                </Button>
+              )}
               <Can module="leave" action="approve">
                 <Button size="sm" variant="success" onClick={() => openModal('approve', row)}>
                   <CheckCircle className="h-3 w-3 mr-1" /> Approve
@@ -379,6 +434,50 @@ const PendingTab = () => {
                   {modal.action === 'invalidate' && 'Invalidate'}
                 </Button>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {editModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white dark:bg-slate-800 rounded-lg shadow-xl w-full max-w-lg p-6">
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">Edit Leave Application</h3>
+            <p className="text-sm text-gray-600 dark:text-gray-300 mb-5">
+              {editModal.row.first_name} {editModal.row.last_name} · {formatStatus(editModal.row.status)}
+            </p>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Leave type</label>
+                <select
+                  className="w-full border border-gray-300 dark:border-slate-600 rounded-md px-3 py-2 bg-white dark:bg-slate-900 text-gray-900 dark:text-gray-100"
+                  value={editModal.leave_type_id}
+                  onChange={(e) => setEditModal({ ...editModal, leave_type_id: e.target.value })}
+                >
+                  {editTypes.map((type) => (
+                    <option key={type.leave_type_id} value={type.leave_type_id}>{type.leave_type_name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Start date</label>
+                  <input type="date" className="w-full border border-gray-300 dark:border-slate-600 rounded-md px-3 py-2 bg-white dark:bg-slate-900 text-gray-900 dark:text-gray-100" value={editModal.start_date} onChange={(e) => setEditModal({ ...editModal, start_date: e.target.value })} />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">End date</label>
+                  <input type="date" className="w-full border border-gray-300 dark:border-slate-600 rounded-md px-3 py-2 bg-white dark:bg-slate-900 text-gray-900 dark:text-gray-100" value={editModal.end_date} onChange={(e) => setEditModal({ ...editModal, end_date: e.target.value })} />
+                </div>
+              </div>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Past dates are allowed for HR corrections. On save, the server recalculates eligible days using the selected leave type’s weekend and public holiday rules.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2 mt-6">
+              <Button variant="outline" onClick={() => setEditModal(null)} disabled={editLoading}>Cancel</Button>
+              <Button onClick={submitEdit} disabled={editLoading || !editModal.start_date || !editModal.end_date || !editModal.leave_type_id}>
+                {editLoading ? 'Saving…' : 'Save Changes'}
+              </Button>
             </div>
           </div>
         </div>

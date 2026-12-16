@@ -913,10 +913,51 @@ class LeaveController extends BaseController
         $result = $this->approvalService->listForApprover($userId, $pagination);
 
         if (($result['success'] ?? false)) {
+            // Use users.role for the signed-in user; the client profile and
+            // session role can be stale after an administrator changes roles.
+            $result['data']['can_edit'] = $this->approvalService->canEditApplications((int) $userId);
             \App\Helpers\ApiResponse::success($result['data'] ?? null, $result['message'] ?? 'Operation successful', 200);
         } else {
             \App\Helpers\ApiResponse::error($result['message'] ?? 'Request failed.', 'REQUEST_FAILED', isset($result['data']) && is_array($result['data']) ? $result['data'] : [], 400);
         }
+    }
+
+    /**
+     * PUT /api/leave/{id}/edit
+     * HR/Admin may correct dates and leave type while an application is pending.
+     */
+    public function editAction(int $applicationId): void
+    {
+        $userId = (int) (Auth::getInstance()->id() ?? 0);
+        if (!$userId) {
+            http_response_code(401);
+            \App\Helpers\ApiResponse::error('Unauthenticated', 'UNAUTHENTICATED', [], 401);
+            return;
+        }
+
+        $input = $_POST;
+        if ($input === []) {
+            $rawBody = file_get_contents('php://input');
+            $input = $rawBody ? (array) \App\Helpers\Json::decodeRequest($rawBody, [], 'leave edit body') : [];
+        }
+        $result = $this->approvalService->editPendingApplication($userId, $applicationId, $input);
+        if (!($result['success'] ?? false)) {
+            \App\Helpers\ApiResponse::error($result['message'] ?? 'Unable to update leave application.', 'REQUEST_FAILED', [], 400);
+            return;
+        }
+
+        \App\Services\AuditService::getInstance()->log(
+            \App\Services\AuditService::MODULE_LEAVE,
+            \App\Services\AuditService::ACTION_UPDATE,
+            'Edited pending leave application',
+            ['target_type' => 'LeaveApplication', 'target_id' => $applicationId, 'metadata' => [
+                'leave_type_id' => $result['leave_type_id'],
+                'start_date' => $result['start_date'],
+                'end_date' => $result['end_date'],
+                'days_requested' => $result['days_requested'],
+            ]]
+        );
+        \App\Helpers\ApiResponse::success($result, $result['message'] ?? 'Leave application updated.');
     }
 
     /**
